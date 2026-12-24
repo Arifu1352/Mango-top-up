@@ -24,7 +24,11 @@ public class SendJob extends JobService {
     }
 
     @Override public boolean onStartJob(JobParameters params) {
-        new Thread(() -> jobFinished(params, !sendAll(this))).start();
+        new Thread(() -> {
+            boolean done = sendAll(this);
+            Notify.show(this);
+            jobFinished(params, !done);
+        }).start();
         return true;
     }
     @Override public boolean onStopJob(JobParameters params) { return true; }

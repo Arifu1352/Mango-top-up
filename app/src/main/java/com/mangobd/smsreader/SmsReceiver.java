@@ -30,6 +30,7 @@ public class SmsReceiver extends BroadcastReceiver {
         try {
             Store.add(context, new JSONObject().put("sender", sender).put("body", body.toString()));
             SendJob.schedule(context);
+            Notify.show(context);
         } catch (Exception e) { Store.log(context, "Error: " + e.getMessage()); }
     }
 }

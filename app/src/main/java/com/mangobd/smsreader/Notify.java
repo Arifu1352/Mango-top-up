@@ -1,0 +1,41 @@
+package com.mangobd.smsreader;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+
+/** The status-bar notice that says the reader is on. Also puts it back after a phone restart. */
+public class Notify extends BroadcastReceiver {
+    @Override public void onReceive(Context context, Intent intent) {
+        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) show(context);
+    }
+
+    static void show(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (c.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            nm.cancel(1);
+            return;
+        }
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel("status", "অ্যাপের অবস্থা", NotificationManager.IMPORTANCE_LOW));
+            b = new Notification.Builder(c, "status");
+        } else {
+            b = new Notification.Builder(c);
+        }
+        int waiting = Store.queue(c).length();
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(1, b.setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setContentTitle("Mango SMS Reader চালু আছে")
+                .setContentText(waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি")
+                .setContentIntent(open)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .build());
+    }
+}

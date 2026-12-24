@@ -98,7 +98,11 @@ public class MainActivity extends Activity {
         scroll.addView(page);
         setContentView(scroll);
 
-        if (!allowed()) requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 1);
+        java.util.List<String> ask = new java.util.ArrayList<>();
+        if (!allowed()) ask.add(Manifest.permission.RECEIVE_SMS);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            ask.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
     }
 
     /** Lets the owner type only the site name. */
@@ -192,6 +196,7 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    @Override protected void onResume() { super.onResume(); if (Store.queue(this).length() > 0) SendJob.schedule(this); refresh.run(); }
+    @Override protected void onResume() { super.onResume(); if (Store.queue(this).length() > 0) SendJob.schedule(this); Notify.show(this); refresh.run(); }
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) { Notify.show(this); }
     @Override protected void onPause() { super.onPause(); handler.removeCallbacks(refresh); }
 }
