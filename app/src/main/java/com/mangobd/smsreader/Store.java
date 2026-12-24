@@ -25,6 +25,17 @@ final class Store {
         if (q.length() > 0) q.remove(0);
         prefs(c).edit().putString("queue", q.toString()).commit();
     }
+    static String today() { return new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date()); }
+    /** Counts one sent SMS for the dashboard. */
+    static synchronized void countSent(Context c, boolean approved) {
+        SharedPreferences p = prefs(c);
+        int day = today().equals(p.getString("day", "")) ? p.getInt("daySent", 0) : 0;
+        p.edit().putString("day", today()).putInt("daySent", day + 1)
+                .putInt("sent", p.getInt("sent", 0) + 1)
+                .putInt("approved", p.getInt("approved", 0) + (approved ? 1 : 0)).apply();
+    }
+    static int sentToday(Context c) { return today().equals(prefs(c).getString("day", "")) ? prefs(c).getInt("daySent", 0) : 0; }
+
     static synchronized void log(Context c, String line) {
         String time = new SimpleDateFormat("dd/MM HH:mm", Locale.US).format(new Date());
         String all = time + "  " + line + "\n" + prefs(c).getString("log", "");
