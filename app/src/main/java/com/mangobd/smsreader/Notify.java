@@ -15,6 +15,26 @@ public class Notify extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) show(context);
     }
 
+    /** Rings once when an SMS cannot be sent; null clears it. */
+    static void alert(Context c, String problem) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (problem == null) { nm.cancel(2); return; }
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel("alert", "পাঠাতে সমস্যা", NotificationManager.IMPORTANCE_HIGH));
+            b = new Notification.Builder(c, "alert");
+        } else {
+            b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_SOUND);
+        }
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(2, b.setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle("পেমেন্ট SMS পাঠানো যায়নি")
+                .setContentText(problem)
+                .setContentIntent(open)
+                .setOnlyAlertOnce(true)
+                .build());
+    }
+
     static void show(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (c.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {

@@ -64,10 +64,13 @@ public class SendJob extends JobService {
                 JSONObject reply = post(c, sms);
                 if (!reply.optBoolean("ok")) throw new Exception(reply.optString("message", "server refused"));
                 Store.removeFirst(c);
+                Store.mark(c, sms.optString("id"), reply.optBoolean("approved") ? "approved" : "sent");
+                Notify.alert(c, null);
                 Store.countSent(c, reply.optBoolean("approved"));
                 Store.log(c, "Sent: " + sms.getString("sender") + (reply.optBoolean("approved") ? " (approved)" : ""));
             } catch (Exception e) {
                 Store.log(c, "Not sent: " + e.getMessage());
+                Notify.alert(c, String.valueOf(e.getMessage()));
                 return false;
             }
         }
