@@ -7,7 +7,12 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.PowerManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -32,12 +37,16 @@ public class MainActivity extends Activity {
             ORANGE = Color.parseColor("#FF8A00"), GOLD = Color.parseColor("#FFC83D"),
             GREEN = Color.parseColor("#22C55E"), RED = Color.parseColor("#EF4444"), GREY = Color.parseColor("#94A3B8");
 
-    private TextView state, today, total, approved, waiting, log;
+    private TextView state, total, sent, failed, approved, fake, spam, server, device, perms, log;
     private final TextView[] methodText = new TextView[3];
     private final Button[] tabs = new Button[3];
     private final LinearLayout[] pages = new LinearLayout[3];
     private LinearLayout list;
-    private String shownHistory;
+    private String shownHistory, shownAlerts;
+    private LinearLayout alerts;
+    private boolean unlocked, asking, loggedIn;
+    private android.app.AlertDialog login;
+    private EditText blockField;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = new Runnable() {
         public void run() { show(); handler.postDelayed(this, 2000); }
@@ -85,13 +94,21 @@ public class MainActivity extends Activity {
         state.setPadding(dp(14), dp(18), dp(14), dp(18));
         pages[0].addView(state, spaced());
 
-        LinearLayout first = row(), second = row();
-        today = stat(first, "আজ পাঠানো");
-        total = stat(first, "মোট পাঠানো");
+        LinearLayout first = row(), second = row(), third = row();
+        total = stat(first, "মোট SMS");
+        sent = stat(first, "সফল");
+        failed = stat(second, "ব্যর্থ / বাকি");
         approved = stat(second, "অটো অ্যাপ্রুভ");
-        waiting = stat(second, "অপেক্ষায়");
+        fake = stat(third, "ফেক সন্দেহ");
+        spam = stat(third, "স্প্যাম / অন্যান্য");
         pages[0].addView(first, spaced());
         pages[0].addView(second, spaced());
+        pages[0].addView(third, spaced());
+
+        LinearLayout connection = card("সংযোগ");
+        server = text("", 14, Color.WHITE, false);
+        connection.addView(server);
+        pages[0].addView(connection, spaced());
 
         LinearLayout methods = card("আজ কোথা থেকে এলো");
         String[] labels = {"বিকাশ", "নগদ", "রকেট"};
@@ -107,16 +124,24 @@ public class MainActivity extends Activity {
         }
         pages[0].addView(methods, spaced());
 
+        LinearLayout phone = card("ডিভাইস");
+        device = text("", 14, Color.WHITE, false);
+        phone.addView(device);
+        pages[0].addView(phone, spaced());
+
+        alerts = column();
+        pages[1].addView(alerts);
         list = column();
         pages[1].addView(list);
 
         LinearLayout setup = card("সেটিংস");
         EditText url = field(setup, "আপনার সাইটের ঠিকানা (your-site.com)", Store.prefs(this).getString("url", ""));
-        EditText key = field(setup, "Reader Key (mk_...)", Store.prefs(this).getString("key", ""));
+        EditText key = field(setup, "Reader Key (mk_...)", Secret.load(this));
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         setup.addView(button("সেভ ও সংযোগ পরীক্ষা", ORANGE, () -> {
             url.setText(fullUrl(url.getText().toString()));
-            Store.prefs(this).edit().putString("url", url.getText().toString()).putString("key", key.getText().toString().trim()).apply();
+            Store.prefs(this).edit().putString("url", url.getText().toString()).apply();
+            Secret.save(this, key.getText().toString().trim());
             toast("পরীক্ষা হচ্ছে...");
             new Thread(() -> {
                 String result = SendJob.test(this);
@@ -136,7 +161,98 @@ public class MainActivity extends Activity {
         setup.addView(button("বাকি SMS আবার পাঠান", Color.parseColor("#2563EB"), () -> { SendJob.schedule(this); toast("পাঠানো হচ্ছে..."); }), spaced());
         setup.addView(button("পারমিশন / অ্যাপ সেটিংস খুলুন", Color.parseColor("#475569"), () ->
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))), spaced());
+        setup.addView(button("ইনবক্স থেকে মিস হওয়া SMS তুলুন (২৪ ঘণ্টা)", Color.parseColor("#0F766E"), () -> {
+            if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) { askPermissions(); return; }
+            toast(SmsReceiver.scanInbox(this) + " টি নতুন পেমেন্ট SMS পাওয়া গেছে");
+            show();
+        }), spaced());
         pages[2].addView(setup, spaced());
+
+        LinearLayout money = card("ব্যালেন্স যাচাই");
+        money.addView(text("এখন অ্যাকাউন্টে যত টাকা আছে তা লিখুন। খালি রাখলে যাচাই বন্ধ।", 12, GREY, false));
+        String[] wallets = {"bKash", "NAGAD", "16216", "upay"}, shown = {"বিকাশ", "নগদ", "রকেট", "উপায়"};
+        EditText[] amounts = new EditText[4];
+        for (int i = 0; i < 4; i++) {
+            amounts[i] = field(money, shown[i] + " ব্যালেন্স", Balance.get(this, wallets[i]));
+            amounts[i].setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        }
+        money.addView(button("ব্যালেন্স সেভ করুন", ORANGE, () -> {
+            try {
+                for (int i = 0; i < 4; i++) {
+                    String typed = amounts[i].getText().toString();
+                    // an untouched box must not overwrite a balance that moved since this screen opened
+                    if (!typed.equals(amounts[i].getTag() == null ? "" : amounts[i].getTag())) { Balance.set(this, wallets[i], typed); amounts[i].setTag(typed); }
+                }
+                toast("ব্যালেন্স সেভ হয়েছে");
+            } catch (Exception e) { toast("শুধু সংখ্যা লিখুন"); }
+        }), spaced());
+        for (EditText e : amounts) e.setTag(e.getText().toString());
+        pages[2].addView(money, spaced());
+
+        LinearLayout filters = card("হোয়াইটলিস্ট ও ফিল্টার");
+        filters.addView(text("একাধিক হলে কমা দিয়ে লিখুন। TrxID ছাড়া কোনো SMS যাবে না।", 12, GREY, false));
+        EditText white = field(filters, "বাড়তি বিশ্বস্ত Sender ID (হোয়াইটলিস্ট)", Store.prefs(this).getString("white", ""));
+        EditText need = field(filters, "SMS-এ যে শব্দ থাকতে হবে, যেমন: received", Store.prefs(this).getString("need", ""));
+        EditText block = field(filters, "যে শব্দ থাকলে পাঠাবে না, যেমন: cash out", Store.prefs(this).getString("block", ""));
+        filters.addView(button("ফিল্টার সেভ করুন", ORANGE, () -> {
+            Store.prefs(this).edit().putString("white", white.getText().toString())
+                    .putString("need", need.getText().toString())
+                    .putString("block", block.getText().toString()).apply();
+            toast("ফিল্টার সেভ হয়েছে");
+        }), spaced());
+        pages[2].addView(filters, spaced());
+
+        LinearLayout safety = card("নিরাপত্তা");
+        EditText numbers = field(safety, "ব্ল্যাকলিস্ট নম্বর/Sender (কমা দিয়ে)", Store.prefs(this).getString("blockNum", ""));
+        blockField = numbers;
+        safety.addView(button("ব্ল্যাকলিস্ট সেভ করুন", ORANGE, () -> {
+            Store.prefs(this).edit().putString("blockNum", numbers.getText().toString()).apply();
+            toast("সেভ হয়েছে");
+        }), spaced());
+        safety.addView(button("অ্যাপ লক চালু/বন্ধ (ফোনের লক দিয়ে)", Color.parseColor("#475569"), () -> {
+            if (!((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isDeviceSecure()) { toast("আগে ফোনে PIN বা প্যাটার্ন লক দিন"); return; }
+            boolean on = !Store.prefs(this).getBoolean("lock", false);
+            Store.prefs(this).edit().putBoolean("lock", on).apply();
+            unlocked = true;
+            toast(on ? "অ্যাপ লক চালু" : "অ্যাপ লক বন্ধ");
+        }), spaced());
+        safety.addView(button("নোটিফিকেশন যাচাই চালু/বন্ধ", Color.parseColor("#2563EB"), () ->
+                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))), spaced());
+        safety.addView(button("ব্যর্থ SMS আবার পাঠান", Color.parseColor("#B45309"), () -> { Store.retryFailed(this); SendJob.schedule(this); toast("সারিতে ফেরত গেছে"); }), spaced());
+        safety.addView(button("সমস্যার রিপোর্ট পাঠান", Color.parseColor("#0F766E"), () -> {
+            String report = "Mango SMS Reader\n" + device.getText() + "\n" + server.getText() + "\n\n" + Store.prefs(this).getString("log", "");
+            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), "রিপোর্ট"));
+        }), spaced());
+        safety.addView(button("অ্যাপ পাসওয়ার্ড দিন/বদলান", Color.parseColor("#475569"), () -> {
+            EditText pw = password();
+            new android.app.AlertDialog.Builder(this).setTitle("নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)").setView(pw)
+                    .setPositiveButton("সেভ", (d, w) -> {
+                        if (pw.length() < 6) { toast("কমপক্ষে ৬ অক্ষর দিন"); return; }
+                        try { Login.set(this, pw.getText().toString()); loggedIn = true; toast("পাসওয়ার্ড সেভ হয়েছে"); }
+                        catch (Exception e) { toast("Error: " + e.getMessage()); }
+                    }).setNegativeButton("বাতিল", null).show();
+        }), spaced());
+        safety.addView(toggle("পেমেন্ট SMS পাঠানো", "sendPay", true), spaced());
+        safety.addView(toggle("ব্যাংক SMS পাঠানো (হোয়াইটলিস্টের প্রেরক)", "sendBank", false), spaced());
+        safety.addView(button("API লগ দেখুন", Color.parseColor("#2563EB"), () -> {
+            JSONArray a = Store.array(this, "apiLog");
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < a.length(); i++) s.append(a.optString(i)).append("\n\n");
+            new android.app.AlertDialog.Builder(this).setTitle("API লগ").setMessage(s.length() == 0 ? "এখনো কিছু নেই" : s).setPositiveButton("ঠিক আছে", null).show();
+        }), spaced());
+        safety.addView(button("সন্দেহজনক নম্বরের তালিকা", Color.parseColor("#B45309"), this::showSuspects), spaced());
+        safety.addView(text("Device ID: " + Store.deviceId(this), 12, GREY, false));
+        pages[2].addView(safety, spaced());
+
+        LinearLayout access = card("পারমিশন");
+        perms = text("", 14, Color.WHITE, false);
+        access.addView(perms);
+        access.addView(button("পারমিশন দিন", ORANGE, this::askPermissions), spaced());
+        access.addView(button("ব্যাটারি অপ্টিমাইজেশন বন্ধ করুন", Color.parseColor("#2563EB"), () -> {
+            if (batteryFree()) toast("আগে থেকেই বন্ধ আছে");
+            else startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        }), spaced());
+        pages[2].addView(access, spaced());
 
         LinearLayout history = card("সাম্প্রতিক কার্যক্রম");
         log = text("", 12, Color.parseColor("#CBD5E1"), false);
@@ -148,13 +264,50 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.addView(page);
         setContentView(scroll);
-        open(Store.prefs(this).getString("key", "").isEmpty() ? 2 : 0);
+        open(Secret.load(this).isEmpty() ? 2 : 0);
 
+        askPermissions();
+        if (!Secret.load(this).isEmpty()) new Thread(() -> SendJob.test(this)).start();
+    }
+
+    private void askPermissions() {
         java.util.List<String> ask = new java.util.ArrayList<>();
         if (!allowed()) ask.add(Manifest.permission.RECEIVE_SMS);
+        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) ask.add(Manifest.permission.READ_SMS);
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             ask.add(Manifest.permission.POST_NOTIFICATIONS);
         if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
+    }
+
+    private boolean batteryFree() {
+        return ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private String mark(boolean ok, String name) { return (ok ? "✅ " : "❌ ") + name + "\n"; }
+
+    private boolean granted(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+
+    private void showDevice() {
+        long last = Store.prefs(this).getLong("lastSync", 0);
+        server.setText("সার্ভার: " + Store.prefs(this).getString("server", "পরীক্ষা হয়নি")
+                + "\nAPI সংযোগ: " + Store.prefs(this).getString("api", "পরীক্ষা হয়নি")
+                + "\nশেষ Sync: " + (last == 0 ? "এখনো হয়নি" : new SimpleDateFormat("dd/MM hh:mm a", Locale.US).format(new Date(last))));
+        NetworkInfo net = ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
+        int battery = ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        String version = "";
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
+        device.setText("মডেল: " + Build.MANUFACTURER + " " + Build.MODEL
+                + "\nAndroid: " + Build.VERSION.RELEASE
+                + "\nঅ্যাপ ভার্সন: " + version
+                + "\nইন্টারনেট: " + (net != null && net.isConnected() ? net.getTypeName() : "নেই")
+                + "\nব্যাটারি: " + battery + "%");
+        perms.setText(mark(allowed(), "Receive SMS")
+                + mark(granted(Manifest.permission.READ_SMS), "Read SMS")
+                + mark(granted(Manifest.permission.INTERNET), "Internet Access")
+                + mark(granted(Manifest.permission.RECEIVE_BOOT_COMPLETED), "Boot Completed")
+                + mark(Build.VERSION.SDK_INT < 28 || granted(Manifest.permission.FOREGROUND_SERVICE), "Foreground Service")
+                + mark(Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS), "Notification")
+                + mark(batteryFree(), "Battery Optimization Exemption"));
     }
 
     /** Lets the owner type only the site name. */
@@ -190,7 +343,7 @@ public class MainActivity extends Activity {
             LinearLayout item = card(o.optString("sender") + (o.optDouble("amount", 0) > 0 ? "   ৳" + money(o.optDouble("amount")) : ""));
             item.addView(text("TrxID: " + o.optString("trx"), 13, Color.WHITE, false));
             item.addView(text(time.format(new Date(o.optLong("time"))), 12, GREY, false));
-            item.addView(text(status.equals("approved") ? "✓ অটো অ্যাপ্রুভ হয়েছে" : status.equals("sent") ? "✓ সার্ভারে গেছে" : "⏳ পাঠানো বাকি",
+            item.addView(text(status.equals("failed") ? "✕ সার্ভার নেয়নি (সেটিংস থেকে আবার পাঠান)" : status.equals("approved") ? "✓ অটো অ্যাপ্রুভ হয়েছে" : status.equals("sent") ? "✓ সার্ভারে গেছে" : "⏳ পাঠানো বাকি",
                     13, status.equals("approved") ? GREEN : status.equals("sent") ? Color.parseColor("#60A5FA") : GOLD, true));
             list.addView(item, spaced());
         }
@@ -198,10 +351,114 @@ public class MainActivity extends Activity {
 
     private static String money(double v) { return String.format(Locale.US, v == Math.floor(v) ? "%,.0f" : "%,.2f", v); }
 
+    private void showAlerts() {
+        JSONArray a = Store.array(this, "alerts"), f = Store.array(this, "failedList");
+        JSONArray held = Store.array(this, "held");
+        String now = a.toString() + f + held;
+        if (now.equals(shownAlerts)) return;
+        shownAlerts = now;
+        alerts.removeAllViews();
+        SimpleDateFormat time = new SimpleDateFormat("dd/MM hh:mm a", Locale.US);
+        for (int i = 0; i < held.length(); i++) {
+            JSONObject o = held.optJSONObject(i);
+            String body = o.optString("body");
+            LinearLayout item = card("⏸ আটকে আছে: " + o.optString("sender"));
+            item.addView(text(o.optString("why") + "\n\n" + body, 13, Color.WHITE, false));
+            item.addView(button("ওয়ালেটে টাকা দেখেছি, পাঠান", GREEN, () -> { Balance.decide(this, body, true); show(); }), spaced());
+            item.addView(button("নকল, বাদ দিন", RED, () -> { Balance.decide(this, body, false); show(); }), spaced());
+            alerts.addView(item, spaced());
+        }
+        for (int i = 0; i < f.length(); i++) {
+            JSONObject o = f.optJSONObject(i);
+            LinearLayout item = card("✕ ব্যর্থ: " + o.optString("sender"));
+            item.addView(text(o.optString("error"), 13, Color.WHITE, false));
+            alerts.addView(item, spaced());
+        }
+        for (int i = 0; i < a.length() && i < 20; i++) {
+            JSONObject o = a.optJSONObject(i);
+            LinearLayout item = card("⚠ " + o.optString("sender") + (o.optInt("times") > 1 ? "  (" + o.optInt("times") + " বার)" : ""));
+            item.addView(text(o.optString("why"), 13, Color.WHITE, false));
+            item.addView(text(time.format(new Date(o.optLong("time"))), 12, GREY, false));
+            alerts.addView(item, spaced());
+        }
+    }
+
+    private EditText password() {
+        EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        return e;
+    }
+
+    private void askPassword() {
+        if (!Login.isSet(this) || loggedIn || (login != null && login.isShowing())) return;
+        findViewById(android.R.id.content).setVisibility(android.view.View.INVISIBLE);
+        EditText pw = password();
+        login = new android.app.AlertDialog.Builder(this).setTitle("পাসওয়ার্ড দিন").setView(pw).setCancelable(false)
+                .setPositiveButton("লগইন", null).setNegativeButton("বন্ধ", (d, w) -> finish()).create();
+        login.show();
+        login.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String problem = Login.check(this, pw.getText().toString());
+            if (problem != null) { toast(problem); return; }
+            loggedIn = true;
+            login.dismiss();
+            findViewById(android.R.id.content).setVisibility(android.view.View.VISIBLE);
+        });
+    }
+
+    private Button toggle(String label, String name, boolean start) {
+        Button b = button("", Color.parseColor("#0F766E"), () -> { });
+        Runnable paint = () -> b.setText(label + ": " + (Store.prefs(this).getBoolean(name, start) ? "চালু" : "বন্ধ"));
+        paint.run();
+        b.setOnClickListener(v -> { Store.prefs(this).edit().putBoolean(name, !Store.prefs(this).getBoolean(name, start)).apply(); paint.run(); });
+        return b;
+    }
+
+    private void showSuspects() {
+        JSONArray a = Store.array(this, "alerts");
+        java.util.LinkedHashMap<String, Integer> count = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            String s = o.optString("sender");
+            count.put(s, (count.containsKey(s) ? count.get(s) : 0) + o.optInt("times", 1));
+        }
+        String[] names = count.keySet().toArray(new String[0]), rows = new String[names.length];
+        for (int i = 0; i < names.length; i++) rows[i] = names[i] + "  (" + count.get(names[i]) + " বার)";
+        android.app.AlertDialog.Builder d = new android.app.AlertDialog.Builder(this).setNegativeButton("বন্ধ", null)
+                .setTitle(names.length == 0 ? "কোনো সন্দেহজনক নম্বর নেই" : "চাপ দিলে ব্ল্যাকলিস্টে যাবে");
+        d.setItems(rows, (x, i) -> {
+            String old = Store.prefs(this).getString("blockNum", "");
+            Store.prefs(this).edit().putString("blockNum", old.isEmpty() ? names[i] : old + "," + names[i]).apply();
+            if (blockField != null) blockField.setText(Store.prefs(this).getString("blockNum", ""));
+            toast(names[i] + " ব্ল্যাকলিস্টে গেছে");
+        }).show();
+    }
+
+    private void lockScreen() {
+        boolean need = Store.prefs(this).getBoolean("lock", false) && !unlocked;
+        findViewById(android.R.id.content).setVisibility(need ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
+        android.app.KeyguardManager k = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (!need || asking) return;
+        Intent ask = k.createConfirmDeviceCredentialIntent("Mango SMS Reader", "অ্যাপ খুলতে ফোনের লক দিন");
+        if (ask == null) { unlocked = true; lockScreen(); return; } // the phone lock was removed
+        asking = true;
+        startActivityForResult(ask, 7);
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code != 7) return;
+        asking = false;
+        unlocked = result == RESULT_OK;
+        if (!unlocked) { Store.log(this, "অ্যাপ আনলক ব্যর্থ"); finish(); }
+    }
+
+    @Override protected void onStop() { super.onStop(); if (!asking) { unlocked = false; loggedIn = false; if (login != null) login.dismiss(); } }
+
     private void show() {
-        boolean ready = !Store.prefs(this).getString("url", "").isEmpty() && !Store.prefs(this).getString("key", "").isEmpty();
+        showAlerts();
+        boolean ready = !Store.prefs(this).getString("url", "").isEmpty() && !Secret.load(this).isEmpty();
         if (!allowed()) { state.setText("● SMS পারমিশন বন্ধ"); state.setBackground(shape(RED)); }
         else if (!ready) { state.setText("● সেটিংস ট্যাবে URL ও Key দিন"); state.setBackground(shape(Color.parseColor("#B45309"))); }
+        else if (!batteryFree()) { state.setText("● ব্যাটারি অপ্টিমাইজেশন বন্ধ করুন"); state.setBackground(shape(Color.parseColor("#B45309"))); }
         else { state.setText("● অ্যাপ চালু, SMS এর অপেক্ষায়"); state.setBackground(shape(Color.parseColor("#15803D"))); }
         String[] senders = {"bKash", "NAGAD", "16216"};
         for (int i = 0; i < 3; i++) {
@@ -209,10 +466,13 @@ public class MainActivity extends Activity {
             methodText[i].setText((int) t[0] + " টি SMS  •  ৳" + money(t[1]));
         }
         showList();
-        today.setText(String.valueOf(Store.sentToday(this)));
-        total.setText(String.valueOf(Store.prefs(this).getInt("sent", 0)));
+        total.setText(String.valueOf(Store.prefs(this).getInt("captured", 0)));
+        sent.setText(String.valueOf(Store.prefs(this).getInt("sent", 0)));
+        failed.setText(String.valueOf(Store.queue(this).length() + Store.array(this, "failedList").length()));
         approved.setText(String.valueOf(Store.prefs(this).getInt("approved", 0)));
-        waiting.setText(String.valueOf(Store.queue(this).length()));
+        fake.setText(String.valueOf(Store.prefs(this).getInt("fake", 0)));
+        spam.setText(String.valueOf(Store.prefs(this).getInt("spam", 0)));
+        showDevice();
         String lines = Store.prefs(this).getString("log", "");
         log.setText(lines.isEmpty() ? "এখনো কিছু নেই।" : lines);
     }
@@ -284,7 +544,7 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    @Override protected void onResume() { super.onResume(); if (Store.queue(this).length() > 0) SendJob.schedule(this); Notify.show(this); refresh.run(); }
+    @Override protected void onResume() { super.onResume(); lockScreen(); askPassword(); if (Store.queue(this).length() > 0) SendJob.schedule(this); Notify.show(this); refresh.run(); }
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) { Notify.show(this); }
     @Override protected void onPause() { super.onPause(); handler.removeCallbacks(refresh); }
 }

@@ -35,12 +35,39 @@ public class Notify extends BroadcastReceiver {
                 .build());
     }
 
+    static void warn(Context c, String sender, String why) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel("warn", "প্রতারণার সতর্কতা", NotificationManager.IMPORTANCE_HIGH));
+            b = new Notification.Builder(c, "warn");
+        } else {
+            b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_SOUND);
+        }
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(3, b.setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setContentTitle("সাবধান: " + sender).setContentText(why)
+                .setStyle(new Notification.BigTextStyle().bigText(why)).setContentIntent(open).setAutoCancel(true).build());
+    }
+
     static void show(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        Intent service = new Intent(c, KeepService.class);
         if (c.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            c.stopService(service);
             nm.cancel(1);
             return;
         }
+        try {
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(service);
+            else c.startService(service);
+        } catch (Exception e) {
+            nm.notify(1, status(c)); // Android sometimes refuses a start from the background
+        }
+    }
+
+    static Notification status(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(new NotificationChannel("status", "অ্যাপের অবস্থা", NotificationManager.IMPORTANCE_LOW));
@@ -50,12 +77,12 @@ public class Notify extends BroadcastReceiver {
         }
         int waiting = Store.queue(c).length();
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        nm.notify(1, b.setSmallIcon(android.R.drawable.stat_notify_chat)
+        return b.setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentTitle("Mango SMS Reader চালু আছে")
                 .setContentText(waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি")
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .build());
+                .build();
     }
 }

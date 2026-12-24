@@ -39,37 +39,57 @@ public class SendJob extends JobService {
     /** Asks the server whether the URL and key are right. */
     static String test(Context c) {
         try {
-            String url = Store.prefs(c).getString("url", ""), key = Store.prefs(c).getString("key", "");
+            String url = Store.prefs(c).getString("url", ""), key = Secret.load(c);
             if (!url.startsWith("https://")) return "URL https:// দিয়ে শুরু হতে হবে";
             HttpURLConnection h = (HttpURLConnection) new URL(url + "?cfg=1&key=" + java.net.URLEncoder.encode(key, "UTF-8")).openConnection();
             h.setConnectTimeout(20000);
             h.setReadTimeout(20000);
+            long start = System.currentTimeMillis();
             InputStream in = h.getResponseCode() < 400 ? h.getInputStream() : h.getErrorStream();
             String text = "";
             if (in != null) try (Scanner s = new Scanner(in, "UTF-8")) { text = s.useDelimiter("\\A").hasNext() ? s.next() : ""; }
-            if (blocked(text)) return BLOCKED;
+            Store.apiLog(c, "TEST", h.getResponseCode(), start, text);
+            if (blocked(text)) { Store.status(c, "আটকে দিচ্ছে", "সংযোগ নেই", false); return BLOCKED; }
             JSONObject r;
-            try { r = new JSONObject(text); } catch (Exception e) { return "সার্ভার ঠিক উত্তর দেয়নি (HTTP " + h.getResponseCode() + ")"; }
-            if (!r.optBoolean("ok")) return "Key ভুল বা বন্ধ আছে";
+            try { r = new JSONObject(text); } catch (Exception e) { Store.status(c, "সমস্যা (HTTP " + h.getResponseCode() + ")", "সংযোগ নেই", false); return "সার্ভার ঠিক উত্তর দেয়নি (HTTP " + h.getResponseCode() + ")"; }
+            if (!r.optBoolean("ok")) { Store.status(c, "চালু", "Key ভুল বা বন্ধ", false); return "Key ভুল বা বন্ধ আছে"; }
+            Store.status(c, "চালু", "সংযুক্ত", true);
             return "সংযোগ ঠিক আছে ✓ Auto approve: " + (r.optBoolean("autoApprove") ? "চালু" : "বন্ধ");
-        } catch (Exception e) { return "সংযোগ হয়নি: " + e.getMessage(); }
+        } catch (Exception e) {
+            Store.status(c, "পৌঁছানো যাচ্ছে না", "সংযোগ নেই", false);
+            return "সংযোগ হয়নি: " + e.getMessage();
+        }
     }
 
     static synchronized boolean sendAll(Context c) {
+        int skipped = 0;
         while (true) {
             JSONArray q = Store.queue(c);
             if (q.length() == 0) return true;
+            if (skipped >= q.length()) return false;
             try {
                 JSONObject sms = q.getJSONObject(0);
                 JSONObject reply = post(c, sms);
-                if (!reply.optBoolean("ok")) throw new Exception(reply.optString("message", "server refused"));
+                if (!reply.optBoolean("ok")) {
+                    String reason = reply.optString("message", "server refused");
+                    int code = reply.optInt("http");
+                    // a bad key or a broken server affects every SMS, so wait instead of giving up on this one
+                    if (code == 401 || code == 403 || code == 429 || code >= 500) throw new Exception(reason);
+                    Store.log(c, "Rejected (HTTP " + code + "): " + reason);
+                    if (Store.reject(c, reason)) Store.mark(c, sms.optString("id"), "failed");
+                    else skipped++;
+                    Notify.alert(c, reason);
+                    continue;
+                }
                 Store.removeFirst(c);
+                Store.status(c, "চালু", "সংযুক্ত", true);
                 Store.mark(c, sms.optString("id"), reply.optBoolean("approved") ? "approved" : "sent");
                 Notify.alert(c, null);
                 Store.countSent(c, reply.optBoolean("approved"));
                 Store.log(c, "Sent: " + sms.getString("sender") + (reply.optBoolean("approved") ? " (approved)" : ""));
             } catch (Exception e) {
                 Store.log(c, "Not sent: " + e.getMessage());
+                Store.status(c, "পাঠানো যায়নি", "সংযোগ নেই", false);
                 Notify.alert(c, String.valueOf(e.getMessage()));
                 return false;
             }
@@ -79,19 +99,23 @@ public class SendJob extends JobService {
     private static JSONObject post(Context c, JSONObject sms) throws Exception {
         String url = Store.prefs(c).getString("url", "");
         if (!url.startsWith("https://")) throw new Exception("URL must start with https://");
-        JSONObject data = new JSONObject(sms.toString()).put("readerKey", Store.prefs(c).getString("key", ""));
+        JSONObject data = new JSONObject(sms.toString()).put("readerKey", Secret.load(c)).put("deviceId", Store.deviceId(c));
+        data.remove("tries");
+        data.remove("error");
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(20000);
         h.setReadTimeout(20000);
         h.setRequestMethod("POST");
         h.setRequestProperty("Content-Type", "application/json");
         h.setDoOutput(true);
+        long start = System.currentTimeMillis();
         try (OutputStream out = h.getOutputStream()) { out.write(data.toString().getBytes("UTF-8")); }
         InputStream in = h.getResponseCode() < 400 ? h.getInputStream() : h.getErrorStream();
         String text = "";
         if (in != null) try (Scanner s = new Scanner(in, "UTF-8")) { text = s.useDelimiter("\\A").hasNext() ? s.next() : ""; }
+        Store.apiLog(c, "POST " + sms.optString("sender"), h.getResponseCode(), start, text);
         if (blocked(text)) throw new Exception(BLOCKED);
-        try { return new JSONObject(text); }
+        try { return new JSONObject(text).put("http", h.getResponseCode()); }
         catch (Exception e) { throw new Exception("Server did not answer with JSON (HTTP " + h.getResponseCode() + ")"); }
     }
 }
