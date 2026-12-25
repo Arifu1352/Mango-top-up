@@ -247,6 +247,16 @@ public class MainActivity extends Activity {
                     }).setNegativeButton("বাতিল", null).show();
         }), spaced());
         fire.addView(toggle("Firebase-এ SMS কপি রাখা", "fbOn", false), spaced());
+        fire.addView(button("টেস্ট SMS পাঠান", Color.parseColor("#7C3AED"), () -> {
+            if (Store.prefs(this).getString("url", "").trim().isEmpty() && !Store.prefs(this).getBoolean("fbOn", false)) { toast("আগে কপি রাখা: চালু করুন"); return; }
+            try {
+                String trx = "TEST" + System.currentTimeMillis() % 100000000L;
+                Store.add(this, new JSONObject().put("sender", "TEST").put("body", "Test message from Arif SMS Radar. TrxID " + trx));
+                SendJob.schedule(this);
+                toast("টেস্ট SMS জমা হলো, SMS তালিকায় ফল দেখুন");
+                show();
+            } catch (Exception e) { toast("Error: " + e.getMessage()); }
+        }), spaced());
         pages[2].addView(fire, spaced());
 
         LinearLayout more = card("পেমেন্ট মেথড যোগ করুন");
