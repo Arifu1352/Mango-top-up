@@ -50,6 +50,7 @@ final class Balance {
     static void hold(Context c, JSONObject sms, String why) {
         synchronized (Store.class) {
             try {
+                if (Store.prefs(c).getString("dropped", "").contains("|" + sms.optString("body").hashCode() + "|")) return;
                 JSONArray h = Store.array(c, "held");
                 for (int i = 0; i < h.length(); i++) if (h.getJSONObject(i).optString("body").equals(sms.optString("body"))) return;
                 h.put(sms.put("why", why));
@@ -69,6 +70,7 @@ final class Balance {
                     if (!o.optString("body").equals(body)) continue;
                     h.remove(i);
                     Store.prefs(c).edit().putString("held", h.toString()).commit();
+                    if (!send) Store.prefs(c).edit().putString("dropped", Store.prefs(c).getString("dropped", "") + "|" + body.hashCode() + "|").commit();
                     if (send) {
                         Matcher b = BAL.matcher(body);
                         if (b.find()) set(c, o.optString("sender"), b.group(1));

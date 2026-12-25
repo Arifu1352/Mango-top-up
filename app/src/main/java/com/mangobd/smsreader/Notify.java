@@ -12,7 +12,7 @@ import android.os.Build;
 /** The status-bar notice that says the reader is on. Also puts it back after a phone restart. */
 public class Notify extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) show(context);
+        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) show(context);
     }
 
     /** Rings once when an SMS cannot be sent; null clears it. */
@@ -57,6 +57,7 @@ public class Notify extends BroadcastReceiver {
     }
 
     static void show(Context c) {
+        SendJob.watch(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Intent service = new Intent(c, KeepService.class);
         if (c.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {

@@ -61,6 +61,26 @@ final class Premium {
         return "✕ পাওয়া যায়নি। ওয়ালেট অ্যাপে মিলিয়ে দেখুন।";
     }
 
+    /** One order, one payment: checks the amount and whether this TrxID was already spent, then marks it. */
+    static synchronized String use(Context c, String trx, String price) {
+        double want;
+        try { want = Double.parseDouble(price.trim()); } catch (Exception e) { return "অর্ডারের টাকার অঙ্ক লিখুন"; }
+        if (want <= 0) return "অর্ডারের টাকার অঙ্ক লিখুন";
+        JSONArray h = Store.history(c);
+        for (int i = 0; i < h.length(); i++) {
+            JSONObject o = h.optJSONObject(i);
+            if (!real(o) || !o.optString("trx").equalsIgnoreCase(trx)) continue;
+            String key = "|" + trx.toUpperCase(Locale.US) + "|", used = Store.prefs(c).getString("used", "|");
+            if (used.contains(key)) return "⛔ এই TrxID আগেই ব্যবহার হয়েছে! অর্ডার দেবেন না।";
+            double got = o.optDouble("amount", 0);
+            if (got < want) return "✕ টাকা কম: এসেছে ৳" + got + ", দরকার ৳" + want;
+            Store.prefs(c).edit().putString("used", used + key.substring(1)).commit();
+            return "✓ ঠিক আছে: ৳" + got + " এসেছে। অর্ডার দিন। TrxID ব্যবহৃত হিসেবে রাখা হলো।"
+                    + (got > want ? "\nবেশি এসেছে ৳" + (got - want) : "");
+        }
+        return "✕ পাওয়া যায়নি। অর্ডার দেবেন না, ওয়ালেট অ্যাপে মিলিয়ে দেখুন।";
+    }
+
     static String report(Context c) {
         StringBuilder s = new StringBuilder("time,sender,amount,trxid,status\n");
         JSONArray h = Store.history(c);

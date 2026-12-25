@@ -152,6 +152,9 @@ public class MainActivity extends Activity {
         EditText wanted = field(check, "গ্রাহকের TrxID লিখুন", "");
         TextView answer = text("", 14, Color.WHITE, false);
         check.addView(button("খুঁজুন", ORANGE, () -> answer.setText(Premium.find(this, wanted.getText().toString().trim()))), spaced());
+        EditText price = field(check, "অর্ডারের টাকা (৳)", "");
+        price.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        check.addView(button("মিলিয়ে অর্ডার নিশ্চিত করুন", Color.parseColor("#B45309"), () -> answer.setText(Premium.use(this, wanted.getText().toString().trim(), price.getText().toString()))), spaced());
         check.addView(answer, spaced());
         pages[0].addView(check, spaced());
 

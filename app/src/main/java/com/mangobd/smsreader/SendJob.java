@@ -16,6 +16,13 @@ import java.util.Scanner;
 
 /** Sends queued SMS to the server. Android retries it when there is no internet. */
 public class SendJob extends JobService {
+    /** Every 15 minutes: pick up missed SMS, retry what is waiting and bring the notice back. */
+    static void watch(Context c) {
+        JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        for (JobInfo j : js.getAllPendingJobs()) if (j.getId() == 2) return;
+        js.schedule(new JobInfo.Builder(2, new ComponentName(c, SendJob.class)).setPeriodic(15 * 60000L).setPersisted(true).build());
+    }
+
     static void schedule(Context c) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         js.schedule(new JobInfo.Builder(1, new ComponentName(c, SendJob.class))
@@ -24,6 +31,20 @@ public class SendJob extends JobService {
     }
 
     @Override public boolean onStartJob(JobParameters params) {
+        if (params.getJobId() == 2) {
+            new Thread(() -> {
+                try {
+                    if (SmsReceiver.scanInbox(this) > 0) Store.log(this, "মিস হওয়া SMS তোলা হয়েছে");
+                } catch (Exception e) { Store.log(this, "Scan: " + e.getMessage()); }
+                // scheduling again would cut off a send that is already running
+                boolean sending = false;
+                for (JobInfo j : ((JobScheduler) getSystemService(Context.JOB_SCHEDULER_SERVICE)).getAllPendingJobs()) sending |= j.getId() == 1;
+                if (!sending && Store.queue(this).length() > 0) schedule(this);
+                Notify.show(this);
+                jobFinished(params, false);
+            }).start();
+            return true;
+        }
         new Thread(() -> {
             boolean done = sendAll(this);
             Notify.show(this);
@@ -118,6 +139,7 @@ public class SendJob extends JobService {
         JSONObject data = new JSONObject(sms.toString()).put("readerKey", Secret.load(c)).put("deviceId", Store.deviceId(c));
         data.remove("tries");
         data.remove("error");
+        Fields.add(data);
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(20000);
         h.setReadTimeout(20000);
