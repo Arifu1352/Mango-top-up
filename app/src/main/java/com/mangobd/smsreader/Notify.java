@@ -27,7 +27,7 @@ public class Notify extends BroadcastReceiver {
             b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_SOUND);
         }
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        nm.notify(2, b.setSmallIcon(android.R.drawable.stat_notify_error)
+        nm.notify(2, pretty(c, b, 0xFFEF4444, problem).setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle("পেমেন্ট SMS পাঠানো যায়নি")
                 .setContentText(problem)
                 .setContentIntent(open)
@@ -45,9 +45,15 @@ public class Notify extends BroadcastReceiver {
             b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_SOUND);
         }
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        nm.notify(3, b.setSmallIcon(android.R.drawable.stat_sys_warning)
+        nm.notify(3, pretty(c, b, 0xFFF59E0B, why).setSmallIcon(android.R.drawable.stat_sys_warning)
                 .setContentTitle("সাবধান: " + sender).setContentText(why)
-                .setStyle(new Notification.BigTextStyle().bigText(why)).setContentIntent(open).setAutoCancel(true).build());
+                .setContentIntent(open).setAutoCancel(true).build());
+    }
+
+    /** Same look for every notice: logo, colour and the full text when opened. */
+    private static Notification.Builder pretty(Context c, Notification.Builder b, int color, String text) {
+        return b.setColor(color).setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher))
+                .setStyle(new Notification.BigTextStyle().bigText(text));
     }
 
     static void show(Context c) {
@@ -77,8 +83,8 @@ public class Notify extends BroadcastReceiver {
         }
         int waiting = Store.queue(c).length();
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        return b.setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle("Mango SMS Reader চালু আছে")
+        return pretty(c, b, 0xFFFF8A00, waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি").setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setContentTitle("Arif SMS Radar চালু আছে")
                 .setContentText(waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি")
                 .setContentIntent(open)
                 .setOngoing(true)

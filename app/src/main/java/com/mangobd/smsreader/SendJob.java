@@ -81,6 +81,11 @@ public class SendJob extends JobService {
                     Notify.alert(c, reason);
                     continue;
                 }
+                if (Store.prefs(c).getBoolean("fbOn", false)) {
+                    // a copy only; a Firebase problem must not stop or repeat the server send
+                    try { Fire.write(c, sms.optString("id"), new JSONObject().put("sender", sms.optString("sender")).put("body", sms.optString("body")).put("time", sms.optLong("smsTime"))); }
+                    catch (Exception e) { Store.log(c, e.getMessage()); }
+                }
                 Store.removeFirst(c);
                 Store.status(c, "চালু", "সংযুক্ত", true);
                 Store.mark(c, sms.optString("id"), reply.optBoolean("approved") ? "approved" : "sent");
