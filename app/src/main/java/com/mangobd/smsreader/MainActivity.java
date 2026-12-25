@@ -198,9 +198,12 @@ public class MainActivity extends Activity {
         EditText fbApp = field(fire, "1:000000000000:web:xxxxxxxx", Store.prefs(this).getString("fbApp", ""));
         fire.addView(text("🔑 API Key", 14, Color.WHITE, true), spaced());
         EditText fbKey = field(fire, "Firebase API Key", Store.prefs(this).getString("fbKey", ""));
+        fire.addView(text("🔗 Storage Bucket URL", 14, Color.WHITE, true), spaced());
+        EditText fbBucket = field(fire, "project-id.firebasestorage.app", Store.prefs(this).getString("fbBucket", ""));
         fire.addView(button("সেভ ও পরীক্ষা", ORANGE, () -> {
             android.content.SharedPreferences.Editor e = Store.prefs(this).edit();
             if (!fbKey.getText().toString().trim().equals(Store.prefs(this).getString("fbKey", ""))) e.remove("fbRefresh").remove("fbUid");
+            e.putString("fbBucket", fbBucket.getText().toString().trim());
             e.putString("fbApp", fbApp.getText().toString().trim());
             e.putString("fbUrl", fbUrl.getText().toString().trim()).putString("fbProject", fbProject.getText().toString().trim())
                     .putString("fbKey", fbKey.getText().toString().trim()).apply();
@@ -220,10 +223,10 @@ public class MainActivity extends Activity {
             new android.app.AlertDialog.Builder(this).setTitle("firebaseConfig পেস্ট করুন").setView(paste)
                     .setPositiveButton("বসান", (d, w) -> {
                         String all = paste.getText().toString();
-                        String[] tags = {"databaseURL", "projectId", "appId", "apiKey"};
-                        EditText[] boxes = {fbUrl, fbProject, fbApp, fbKey};
+                        String[] tags = {"databaseURL", "projectId", "appId", "apiKey", "storageBucket"};
+                        EditText[] boxes = {fbUrl, fbProject, fbApp, fbKey, fbBucket};
                         int found = 0;
-                        for (int i = 0; i < 4; i++) {
+                        for (int i = 0; i < 5; i++) {
                             java.util.regex.Matcher m = java.util.regex.Pattern.compile(tags[i] + "[\"']?\\s*:\\s*[\"']([^\"']+)[\"']").matcher(all);
                             // a value missing from the new project must not keep the old project's value
                             if (m.find()) { boxes[i].setText(m.group(1)); found++; } else boxes[i].setText("");
