@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
             GREEN = Color.parseColor("#22C55E"), RED = Color.parseColor("#EF4444"), GREY = Color.parseColor("#94A3B8");
 
     private TextView state, total, sent, failed, approved, fake, spam, server, device, perms, log;
-    private final TextView[] methodText = new TextView[3];
+    private final java.util.LinkedHashMap<String, TextView> methodText = new java.util.LinkedHashMap<>();
     private final Button[] tabs = new Button[3];
     private final LinearLayout[] pages = new LinearLayout[3];
     private LinearLayout list;
@@ -123,17 +123,24 @@ public class MainActivity extends Activity {
         pages[0].addView(connection, spaced());
 
         LinearLayout methods = card("আজ কোথা থেকে এলো");
-        String[] labels = {"বিকাশ", "নগদ", "রকেট"};
-        int[] colors = {Color.parseColor("#E2136E"), Color.parseColor("#EC1C24"), Color.parseColor("#8C3494")};
-        for (int i = 0; i < 3; i++) {
-            LinearLayout line = row();
-            line.setPadding(dp(12), dp(10), dp(12), dp(10));
-            line.setBackground(shape(colors[i]));
-            line.addView(text(labels[i], 15, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
-            methodText[i] = text("", 14, Color.WHITE, true);
-            line.addView(methodText[i]);
-            methods.addView(line, spaced());
+        addGateway(methods, "বিকাশ", "bKash", "#E2136E");
+        addGateway(methods, "নগদ", "NAGAD", "#EC1C24");
+        addGateway(methods, "রকেট", "16216", "#8C3494");
+        addGateway(methods, "উপায়", "upay", "#B7791F");
+        java.util.List<String> mine = new java.util.ArrayList<>();
+        for (String one : Store.prefs(this).getString("white", "").split(",")) {
+            String id = one.trim();
+            if (id.isEmpty() || SmsReceiver.isBuiltIn(id)) continue;
+            mine.add(id.toLowerCase(Locale.US));
+            addGateway(methods, id, id, "#0F766E");
         }
+        // not trusted until the owner confirms the Sender ID seen on a real SMS
+        for (String name : new String[]{"CellFin", "tap", "SureCash", "mCash", "OKWallet"}) {
+            if (mine.contains(name.toLowerCase(Locale.US))) continue;
+            Button add = button("＋ " + name + " যোগ করুন", Color.parseColor("#475569"), () -> askGateway(name));
+            methods.addView(add, spaced());
+        }
+        methods.addView(button("＋ অন্য গেটওয়ে যোগ করুন", ORANGE, () -> askGateway("")), spaced());
         pages[0].addView(methods, spaced());
 
         LinearLayout phone = card("ডিভাইস");
@@ -180,13 +187,21 @@ public class MainActivity extends Activity {
         }), spaced());
         pages[2].addView(setup, spaced());
 
-        LinearLayout fire = card("Firebase Settings");
+        LinearLayout fire = card("🔥 Project Settings");
+        fire.addView(text("Full Database URL, Web API Key ও App ID দিন", 12, GREY, false));
+        fire.addView(button("Firebase Console খুলুন", Color.parseColor("#334155"), () -> openPage("https://console.firebase.google.com/")), spaced());
+        fire.addView(text("🔗 Full Database URL", 14, Color.WHITE, true), spaced());
         EditText fbUrl = field(fire, "Firebase Database URL", Store.prefs(this).getString("fbUrl", ""));
+        fire.addView(text("📁 Project ID", 14, Color.WHITE, true), spaced());
         EditText fbProject = field(fire, "Project ID", Store.prefs(this).getString("fbProject", ""));
+        fire.addView(text("🆔 App ID", 14, Color.WHITE, true), spaced());
+        EditText fbApp = field(fire, "1:000000000000:web:xxxxxxxx", Store.prefs(this).getString("fbApp", ""));
+        fire.addView(text("🔑 API Key", 14, Color.WHITE, true), spaced());
         EditText fbKey = field(fire, "Firebase API Key", Store.prefs(this).getString("fbKey", ""));
         fire.addView(button("সেভ ও পরীক্ষা", ORANGE, () -> {
             android.content.SharedPreferences.Editor e = Store.prefs(this).edit();
             if (!fbKey.getText().toString().trim().equals(Store.prefs(this).getString("fbKey", ""))) e.remove("fbRefresh").remove("fbUid");
+            e.putString("fbApp", fbApp.getText().toString().trim());
             e.putString("fbUrl", fbUrl.getText().toString().trim()).putString("fbProject", fbProject.getText().toString().trim())
                     .putString("fbKey", fbKey.getText().toString().trim()).apply();
             new Thread(() -> {
@@ -197,6 +212,24 @@ public class MainActivity extends Activity {
                 Store.log(this, shownResult);
                 runOnUiThread(() -> new android.app.AlertDialog.Builder(this).setMessage(shownResult).setPositiveButton("ঠিক আছে", null).show());
             }).start();
+        }), spaced());
+        fire.addView(button("Documentation দেখুন", Color.parseColor("#334155"), () -> openPage("https://firebase.google.com/docs/database")), spaced());
+        fire.addView(button("অন্য প্রজেক্টের Config পেস্ট করুন", Color.parseColor("#2563EB"), () -> {
+            EditText paste = new EditText(this);
+            paste.setHint("const firebaseConfig = { ... }");
+            new android.app.AlertDialog.Builder(this).setTitle("firebaseConfig পেস্ট করুন").setView(paste)
+                    .setPositiveButton("বসান", (d, w) -> {
+                        String all = paste.getText().toString();
+                        String[] tags = {"databaseURL", "projectId", "appId", "apiKey"};
+                        EditText[] boxes = {fbUrl, fbProject, fbApp, fbKey};
+                        int found = 0;
+                        for (int i = 0; i < 4; i++) {
+                            java.util.regex.Matcher m = java.util.regex.Pattern.compile(tags[i] + "[\"']?\\s*:\\s*[\"']([^\"']+)[\"']").matcher(all);
+                            // a value missing from the new project must not keep the old project's value
+                            if (m.find()) { boxes[i].setText(m.group(1)); found++; } else boxes[i].setText("");
+                        }
+                        toast(found + " টি তথ্য বসেছে, এবার সেভ ও পরীক্ষা চাপুন");
+                    }).setNegativeButton("বাতিল", null).show();
         }), spaced());
         fire.addView(toggle("Firebase-এ SMS কপি রাখা", "fbOn", false), spaced());
         pages[2].addView(fire, spaced());
@@ -495,6 +528,35 @@ public class MainActivity extends Activity {
         }).show();
     }
 
+    private void addGateway(LinearLayout box, String label, String sender, String color) {
+        LinearLayout line = row();
+        line.setPadding(dp(12), dp(10), dp(12), dp(10));
+        line.setBackground(shape(Color.parseColor(color)));
+        line.addView(text(label, 15, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = text("", 14, Color.WHITE, true);
+        line.addView(value);
+        methodText.put(sender, value);
+        box.addView(line, spaced());
+    }
+
+    private void askGateway(String suggested) {
+        EditText id = new EditText(this);
+        id.setText(suggested);
+        new android.app.AlertDialog.Builder(this).setTitle("SMS-এ যে Sender ID আসে, হুবহু লিখুন").setView(id)
+                .setPositiveButton("যোগ করুন", (d, w) -> {
+                    String v = id.getText().toString().trim();
+                    if (v.isEmpty() || v.contains(",") || v.matches("(\\+?88)?01[0-9]{9}")) { toast("অফিসিয়াল Sender ID দিন, সাধারণ মোবাইল নম্বর নয়"); return; }
+                    String old = Store.prefs(this).getString("white", "");
+                    Store.prefs(this).edit().putString("white", old.isEmpty() ? v : old + "," + v).apply();
+                    recreate();
+                }).setNegativeButton("বাতিল", null).show();
+    }
+
+    private void openPage(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
+        catch (Exception e) { toast("ব্রাউজার পাওয়া যায়নি"); }
+    }
+
     private void lockScreen() {
         boolean need = Store.prefs(this).getBoolean("lock", false) && !unlocked;
         findViewById(android.R.id.content).setVisibility(need ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
@@ -528,10 +590,9 @@ public class MainActivity extends Activity {
         else if (!ready) { state.setText("● সেটিংস ট্যাবে URL ও Key দিন"); state.setBackground(shape(Color.parseColor("#B45309"))); }
         else if (!batteryFree()) { state.setText("● ব্যাটারি অপ্টিমাইজেশন বন্ধ করুন"); state.setBackground(shape(Color.parseColor("#B45309"))); }
         else { state.setText("● অ্যাপ চালু, SMS এর অপেক্ষায়"); state.setBackground(shape(Color.parseColor("#15803D"))); }
-        String[] senders = {"bKash", "NAGAD", "16216"};
-        for (int i = 0; i < 3; i++) {
-            double[] t = Store.todayFrom(this, senders[i]);
-            methodText[i].setText((int) t[0] + " টি SMS  •  ৳" + money(t[1]));
+        for (java.util.Map.Entry<String, TextView> one : methodText.entrySet()) {
+            double[] t = Store.todayFrom(this, one.getKey());
+            one.getValue().setText((int) t[0] + " টি SMS  •  ৳" + money(t[1]));
         }
         showList();
         total.setText(String.valueOf(Store.prefs(this).getInt("captured", 0)));

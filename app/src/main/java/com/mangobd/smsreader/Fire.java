@@ -44,6 +44,7 @@ final class Fire {
     static String base(Context c) {
         String url = get(c, "fbUrl").replaceAll("/+$", "");
         if (url.isEmpty() && !get(c, "fbProject").isEmpty()) url = "https://" + get(c, "fbProject") + "-default-rtdb.firebaseio.com";
+        if (!url.isEmpty() && !url.contains("://")) url = "https://" + url;
         return url;
     }
 

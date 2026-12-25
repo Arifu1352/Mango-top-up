@@ -18,6 +18,11 @@ public class SmsReceiver extends BroadcastReceiver {
     private static final Pattern ID = Pattern.compile("(?:Trx\\s?ID|Txn\\s?ID|Transaction\\s?ID)\\s*[:#]?\\s*([A-Za-z0-9]{6,20})", Pattern.CASE_INSENSITIVE);
 
     /** The four payment services plus the sender IDs the owner added. */
+    static boolean isBuiltIn(String sender) {
+        String s = sender.trim().toLowerCase(Locale.US);
+        return s.equals("bkash") || s.equals("nagad") || s.equals("16216") || s.equals("upay");
+    }
+
     static boolean isTrusted(Context c, String sender) {
         String s = sender.trim().toLowerCase(Locale.US);
         if (s.equals("bkash") || s.equals("nagad") || s.equals("16216") || s.equals("upay")) return true;
