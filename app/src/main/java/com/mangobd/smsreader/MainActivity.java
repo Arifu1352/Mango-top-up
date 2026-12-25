@@ -143,6 +143,19 @@ public class MainActivity extends Activity {
         methods.addView(button("＋ অন্য গেটওয়ে যোগ করুন", ORANGE, () -> askGateway("")), spaced());
         pages[0].addView(methods, spaced());
 
+        LinearLayout week = card("📊 ৭ দিনের আয়");
+        week.addView(Premium.chart(this), new LinearLayout.LayoutParams(-1, dp(170)));
+        week.addView(button("রিপোর্ট শেয়ার করুন (CSV)", Color.parseColor("#2563EB"), () ->
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Premium.report(this)), "রিপোর্ট"))), spaced());
+        pages[0].addView(week, spaced());
+
+        LinearLayout check = card("🔍 TrxID যাচাই");
+        EditText wanted = field(check, "গ্রাহকের TrxID লিখুন", "");
+        TextView answer = text("", 14, Color.WHITE, false);
+        check.addView(button("খুঁজুন", ORANGE, () -> answer.setText(Premium.find(this, wanted.getText().toString().trim()))), spaced());
+        check.addView(answer, spaced());
+        pages[0].addView(check, spaced());
+
         LinearLayout phone = card("ডিভাইস");
         device = text("", 14, Color.WHITE, false);
         phone.addView(device);
