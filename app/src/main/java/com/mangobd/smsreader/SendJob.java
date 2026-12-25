@@ -69,6 +69,17 @@ public class SendJob extends JobService {
             if (skipped >= q.length()) return false;
             try {
                 JSONObject sms = q.getJSONObject(0);
+                // no server set up: Firebase is the destination itself, so it is removed only after a good write
+                if (Store.prefs(c).getString("url", "").trim().isEmpty() && Store.prefs(c).getBoolean("fbOn", false)) {
+                    Fire.write(c, sms.optString("id"), new JSONObject().put("sender", sms.optString("sender")).put("body", sms.optString("body")).put("time", sms.optLong("smsTime", System.currentTimeMillis())));
+                    Store.removeFirst(c);
+                    Store.status(c, "নেই (শুধু Firebase)", "Firebase সংযুক্ত", true);
+                    Store.mark(c, sms.optString("id"), "sent");
+                    Store.countSent(c, false);
+                    Notify.alert(c, null);
+                    Store.log(c, "Firebase-এ গেছে: " + sms.optString("sender"));
+                    continue;
+                }
                 JSONObject reply = post(c, sms);
                 if (!reply.optBoolean("ok")) {
                     String reason = reply.optString("message", "server refused");

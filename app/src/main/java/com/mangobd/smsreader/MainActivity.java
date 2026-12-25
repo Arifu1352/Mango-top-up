@@ -97,7 +97,6 @@ public class MainActivity extends Activity {
             p.setMargins(dp(3), 0, dp(3), 0);
             bar.addView(tabs[i], p);
         }
-        page.addView(bar, spaced());
         for (LinearLayout p : pages) page.addView(p);
 
         state = text("", 16, Color.WHITE, true);
@@ -364,7 +363,14 @@ public class MainActivity extends Activity {
         getWindow().setBackgroundDrawable(Theme.background(this));
         scroll.setFillViewport(true);
         scroll.addView(page);
-        setContentView(scroll);
+        // the three tabs stay at the bottom while the page scrolls above them
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        bar.setPadding(dp(6), dp(6), dp(6), dp(6));
+        bar.setBackgroundColor(Color.parseColor("#F206121A"));
+        screen.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        setContentView(screen);
         open(Secret.load(this).isEmpty() ? 2 : 0);
 
         askPermissions();
@@ -423,6 +429,8 @@ public class MainActivity extends Activity {
     private boolean allowed() { return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED; }
 
     private void open(int n) {
+        if (pages[n].getParent() != null && pages[n].getParent().getParent() instanceof ScrollView)
+            ((ScrollView) pages[n].getParent().getParent()).scrollTo(0, 0);
         for (int i = 0; i < 3; i++) {
             pages[i].setVisibility(i == n ? LinearLayout.VISIBLE : LinearLayout.GONE);
             tabs[i].setBackground(shape(i == n ? ORANGE : CARD));
