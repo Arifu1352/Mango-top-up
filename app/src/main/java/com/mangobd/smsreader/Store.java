@@ -24,6 +24,7 @@ final class Store {
     static synchronized boolean addIfNew(Context c, JSONObject sms, String trx) {
         if (!trx.isEmpty() && hasTrx(c, trx)) { bumpCount(c, "dup"); return false; }
         add(c, sms);
+        Notify.fresh(c, sms.optString("sender"));
         return true;
     }
     static synchronized JSONArray array(Context c, String name) {

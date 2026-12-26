@@ -17,6 +17,7 @@ public class Notify extends BroadcastReceiver {
 
     /** Rings once when an SMS cannot be sent; null clears it. */
     static void alert(Context c, String problem) {
+        if (problem != null && !Store.prefs(c).getBoolean("nErr", true)) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (problem == null) { nm.cancel(2); return; }
         Notification.Builder b;
@@ -54,6 +55,21 @@ public class Notify extends BroadcastReceiver {
     private static Notification.Builder pretty(Context c, Notification.Builder b, int color, String text) {
         return b.setColor(color).setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher))
                 .setStyle(new Notification.BigTextStyle().bigText(text));
+    }
+
+    static void fresh(Context c, String sender) {
+        if (!Store.prefs(c).getBoolean("nNew", true)) return;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel("new", "নতুন পেমেন্ট SMS", NotificationManager.IMPORTANCE_DEFAULT));
+            b = new Notification.Builder(c, "new");
+        } else {
+            b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_SOUND);
+        }
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(4, b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle("নতুন পেমেন্ট SMS").setContentText(sender)
+                .setContentIntent(open).setAutoCancel(true).build());
     }
 
     static void show(Context c) {

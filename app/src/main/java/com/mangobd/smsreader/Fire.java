@@ -48,7 +48,19 @@ final class Fire {
         return url;
     }
 
+    static boolean online(Context c) {
+        android.net.NetworkInfo n = ((android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
+        return n != null && n.isConnected();
+    }
+
+    /** Also remembers whether the last write worked, for the status line. */
     static void write(Context c, String path, JSONObject data) throws Exception {
+        boolean good = false;
+        try { send(c, path, data); good = true; }
+        finally { Store.prefs(c).edit().putBoolean("fbGood", good).apply(); }
+    }
+
+    private static void send(Context c, String path, JSONObject data) throws Exception {
         if (!base(c).startsWith("https://") || get(c, "fbKey").isEmpty()) throw new Exception("Firebase URL ও API Key দিন");
         call("PUT", base(c) + "/smsReader/" + path + ".json?auth=" + token(c), data.toString());
     }

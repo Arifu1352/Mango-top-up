@@ -42,7 +42,8 @@ public class MainActivity extends Activity {
     private final Button[] tabs = new Button[5];
     private final LinearLayout[] pages = new LinearLayout[5];
     private LinearLayout list;
-    private String shownHistory, shownAlerts, query = "";
+    private String shownHistory, shownAlerts, query = "", only = "";
+    private long since, until = Long.MAX_VALUE;
     private LinearLayout alerts;
     private boolean unlocked, asking, loggedIn;
     private android.app.Dialog login;
@@ -79,10 +80,27 @@ public class MainActivity extends Activity {
         menu.setPadding(dp(12), dp(4), dp(4), dp(4));
         menu.setOnClickListener(v -> {
             android.widget.PopupMenu m = new android.widget.PopupMenu(this, v);
-            String[] items = {"হোম", "ইতিহাস ও সতর্কতা", "সেটিংস", "বন্ধ করুন"};
-            for (int i = 0; i < items.length; i++) m.getMenu().add(0, i, i, items[i]);
-            m.setOnMenuItemClickListener(it -> { if (it.getItemId() == 3) finish(); else open(it.getItemId()); return true; });
-            m.show();
+            final java.util.List<Runnable> go = new java.util.ArrayList<>();
+            String[] tabNames = {"হোম", "SMS ইতিহাস", "হিসাব ও চার্ট", "নোটিফিকেশন", "সেটিংস"};
+            int[] tabPages = {0, 1, 3, 4, 2};
+            for (int i = 0; i < 5; i++) { final int n = tabPages[i]; m.getMenu().add(0, go.size(), go.size(), tabNames[i]); go.add(() -> open(n)); }
+            // every card on the home and settings pages becomes a menu entry by its own title
+            for (int n : new int[]{0, 2}) for (int i = 0; i < pages[n].getChildCount(); i++) {
+                android.view.View card = pages[n].getChildAt(i);
+                if (!(card instanceof LinearLayout) || ((LinearLayout) card).getChildCount() == 0) continue;
+                android.view.View first = ((LinearLayout) card).getChildAt(0);
+                if (!(first instanceof TextView) || first instanceof Button) continue;
+                m.getMenu().add(0, go.size(), go.size(), ((TextView) first).getText());
+                final int page_ = n;
+                go.add(() -> {
+                    open(page_);
+                    ScrollView sv = (ScrollView) pages[page_].getParent().getParent();
+                    sv.post(() -> sv.smoothScrollTo(0, pages[page_].getTop() + card.getTop()));
+                });
+            }
+            m.getMenu().add(0, go.size(), go.size(), "বন্ধ করুন");
+            go.add(this::finish);
+            coloredMenu(m.getMenu(), go);
         });
         header.addView(menu);
         page.addView(header);
@@ -171,6 +189,18 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence a, int b, int c, int d) { query = a.toString().trim().toLowerCase(Locale.US); shownHistory = null; showList(); }
             public void afterTextChanged(android.text.Editable e) { }
         });
+        LinearLayout states = row(), dates = row();
+        String[][] pick = {{"সব", ""}, {"Sent", "sent"}, {"Pending", "wait"}, {"Failed", "failed"}};
+        for (String[] one : pick) states.addView(button(one[0], Color.parseColor("#1B6BFF"), () -> { only = one[1]; shownHistory = null; showList(); }), new LinearLayout.LayoutParams(0, -2, 1));
+        dates.addView(button("সব দিন", Color.parseColor("#475569"), () -> range(0, Long.MAX_VALUE)), new LinearLayout.LayoutParams(0, -2, 1));
+        dates.addView(button("আজ", Color.parseColor("#475569"), () -> day(java.util.Calendar.getInstance())), new LinearLayout.LayoutParams(0, -2, 1));
+        dates.addView(button("তারিখ বাছুন", Color.parseColor("#475569"), () -> {
+            java.util.Calendar now = java.util.Calendar.getInstance();
+            new android.app.DatePickerDialog(this, (v, y, m, d) -> { java.util.Calendar k = java.util.Calendar.getInstance(); k.set(y, m, d); day(k); },
+                    now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH), now.get(java.util.Calendar.DATE)).show();
+        }), new LinearLayout.LayoutParams(0, -2, 1));
+        pages[1].addView(states, spaced());
+        pages[1].addView(dates, spaced());
         alerts = column();
         pages[1].addView(alerts);
         list = column();
@@ -281,6 +311,11 @@ public class MainActivity extends Activity {
             recreate();
         }), spaced());
         pages[2].addView(more, spaced());
+
+        LinearLayout ring = card("নোটিফিকেশন সেটিংস");
+        ring.addView(toggle("নতুন SMS-এর নোটিফিকেশন", "nNew", true), spaced());
+        ring.addView(toggle("Error-এর নোটিফিকেশন", "nErr", true), spaced());
+        pages[2].addView(ring, spaced());
 
         LinearLayout look = card("থিম");
         look.addView(button("থিমের ছবি বাছাই করুন", Color.parseColor("#7C3AED"), () ->
@@ -420,6 +455,7 @@ public class MainActivity extends Activity {
         server.setText("সার্ভার: " + Store.prefs(this).getString("server", "পরীক্ষা হয়নি")
                 + "\nAPI সংযোগ: " + Store.prefs(this).getString("api", "পরীক্ষা হয়নি")
                 + "\nশেষ Sync: " + (last == 0 ? "এখনো হয়নি" : new SimpleDateFormat("dd/MM hh:mm a", Locale.US).format(new Date(last))));
+        server.append("\nFirebase: " + (Store.prefs(this).getBoolean("fbGood", false) && Fire.online(this) ? "Connected" : "Disconnected"));
         NetworkInfo net = ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
         int battery = ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
         String version = "";
@@ -471,7 +507,9 @@ public class MainActivity extends Activity {
         SimpleDateFormat time = new SimpleDateFormat("dd/MM hh:mm a", Locale.US);
         for (int i = 0; i < h.length() && i < 100; i++) {
             JSONObject o = h.optJSONObject(i);
-            if (o == null || (!query.isEmpty() && !(o.optString("sender") + " " + o.optString("trx")).toLowerCase(Locale.US).contains(query))) continue;
+            if (o == null || o.optLong("time") < since || o.optLong("time") >= until
+                    || (!only.isEmpty() && !(o.optString("status").equals(only) || (only.equals("sent") && o.optString("status").equals("approved"))))
+                    || (!query.isEmpty() && !(o.optString("sender") + " " + o.optString("trx")).toLowerCase(Locale.US).contains(query))) continue;
             String status = o.optString("status");
             LinearLayout item = card(o.optString("sender") + (o.optDouble("amount", 0) > 0 ? "   ৳" + money(o.optDouble("amount")) : ""));
             item.addView(text("TrxID: " + o.optString("trx"), 13, INK, false));
@@ -598,6 +636,36 @@ public class MainActivity extends Activity {
                     Store.prefs(this).edit().putString("white", old.isEmpty() ? v : old + "," + v).apply();
                     recreate();
                 }).setNegativeButton("বাতিল", null).show();
+    }
+
+    private void day(java.util.Calendar k) {
+        k.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        k.set(java.util.Calendar.MINUTE, 0);
+        k.set(java.util.Calendar.SECOND, 0);
+        k.set(java.util.Calendar.MILLISECOND, 0);
+        range(k.getTimeInMillis(), k.getTimeInMillis() + 86400000L);
+    }
+
+    private void range(long from, long to) { since = from; until = to; shownHistory = null; showList(); }
+
+    /** The menu entries as a column of buttons, one colour each. */
+    private void coloredMenu(android.view.Menu items, java.util.List<Runnable> go) {
+        String[] colors = {"#0B5BEA", "#12A150", "#F76B15", "#7C2FD6", "#D6336C", "#0F766E", "#B45309", "#4F46E5", "#0891B2", "#65741F"};
+        android.app.Dialog box = new android.app.Dialog(this);
+        box.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout list = column();
+        list.setPadding(dp(14), dp(10), dp(14), dp(14));
+        list.setBackgroundColor(Color.WHITE);
+        for (int i = 0; i < items.size(); i++) {
+            final int n = i;
+            boolean last = i == items.size() - 1;
+            list.addView(button(items.getItem(i).getTitle().toString(), Color.parseColor(last ? "#DC2626" : colors[i % colors.length]),
+                    () -> { box.dismiss(); go.get(n).run(); }), spaced());
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+        box.setContentView(sv);
+        box.show();
     }
 
     private void openPage(String url) {

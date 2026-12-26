@@ -36,6 +36,10 @@ public class SendJob extends JobService {
                 try {
                     if (SmsReceiver.scanInbox(this) > 0) Store.log(this, "মিস হওয়া SMS তোলা হয়েছে");
                 } catch (Exception e) { Store.log(this, "Scan: " + e.getMessage()); }
+                if (Store.prefs(this).getBoolean("fbOn", false)) {
+                    try { Fire.write(this, "devices/" + Store.deviceId(this), new org.json.JSONObject().put("model", android.os.Build.MODEL).put("lastSeen", System.currentTimeMillis()).put("waiting", Store.queue(this).length())); }
+                    catch (Exception e) { Store.log(this, "Device: " + e.getMessage()); }
+                }
                 // scheduling again would cut off a send that is already running
                 boolean sending = false;
                 for (JobInfo j : ((JobScheduler) getSystemService(Context.JOB_SCHEDULER_SERVICE)).getAllPendingJobs()) sending |= j.getId() == 1;
