@@ -43,7 +43,7 @@ final class Theme {
                 m.setScale(s, s);
                 m.postTranslate((r.width() - b.getWidth() * s) / 2, (r.height() - b.getHeight() * s) / 2);
                 canvas.drawBitmap(b, m, new Paint(Paint.FILTER_BITMAP_FLAG));
-                canvas.drawColor(0xEBEEF3FF);
+                canvas.drawColor(Store.prefs(c).getBoolean("night", false) ? 0xF2000000 : 0xC80B1228);
             }
             @Override public void setAlpha(int a) { }
             @Override public void setColorFilter(ColorFilter f) { }

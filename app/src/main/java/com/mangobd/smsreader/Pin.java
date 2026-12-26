@@ -61,7 +61,7 @@ final class Pin {
         TextView t = new TextView(a);
         t.setText(s);
         t.setTextSize(size);
-        t.setTextColor(0xFF14204A);
+        t.setTextColor(0xFFFFFFFF);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 12, 0, 12);
         return t;

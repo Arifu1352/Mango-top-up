@@ -33,9 +33,9 @@ import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.parseColor("#EEF3FF"), CARD = Color.parseColor("#FFFFFF"),
-            ORANGE = Color.parseColor("#0B4FE0"), GOLD = Color.parseColor("#0A2A8C"),
-            GREEN = Color.parseColor("#22C55E"), RED = Color.parseColor("#EF4444"), GREY = Color.parseColor("#55607A"), INK = Color.parseColor("#14204A");
+    private static int BG = Color.parseColor("#06121A"), CARD = Color.parseColor("#E60E2330"),
+            ORANGE = Color.parseColor("#00A884"), GOLD = Color.parseColor("#3DF5C4"),
+            GREEN = Color.parseColor("#22C55E"), RED = Color.parseColor("#EF4444"), GREY = Color.parseColor("#94A3B8"), INK = Color.WHITE;
 
     private TextView state, total, sent, failed, approved, fake, spam, server, device, perms, log;
     private final java.util.LinkedHashMap<String, TextView> methodText = new java.util.LinkedHashMap<>();
@@ -55,6 +55,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        boolean night = Store.prefs(this).getBoolean("night", false);
+        BG = Color.parseColor(night ? "#000000" : "#06121A");
+        CARD = Color.parseColor(night ? "#F2101010" : "#E60E2330");
         getWindow().setStatusBarColor(BG);
         LinearLayout page = column();
         page.setPadding(dp(14), dp(16), dp(14), dp(24));
@@ -63,7 +66,7 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(14), dp(14), dp(14), dp(14));
         GradientDrawable gold = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.parseColor("#0A3CC4"), Color.parseColor("#1B6BFF")});
+                new int[]{Color.parseColor("#00664F"), Color.parseColor("#0E2330")});
         gold.setCornerRadius(dp(20));
         gold.setStroke(dp(1), GOLD);
         header.setBackground(gold);
@@ -102,7 +105,7 @@ public class MainActivity extends Activity {
             go.add(this::finish);
             coloredMenu(m.getMenu(), go);
         });
-        header.addView(menu);
+        menu.setVisibility(android.view.View.GONE); // menu removed at the owner's request
         page.addView(header);
 
         LinearLayout bar = row();
@@ -318,6 +321,11 @@ public class MainActivity extends Activity {
         pages[2].addView(ring, spaced());
 
         LinearLayout look = card("থিম");
+        boolean isNight = Store.prefs(this).getBoolean("night", false);
+        look.addView(button(isNight ? "মোড: 🌙 Night (চাপলে Dark)" : "মোড: 🌑 Dark (চাপলে Night)", Color.parseColor("#1F2937"), () -> {
+            Store.prefs(this).edit().putBoolean("night", !isNight).apply();
+            recreate();
+        }), spaced());
         look.addView(button("থিমের ছবি বাছাই করুন", Color.parseColor("#7C3AED"), () ->
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 8)), spaced());
         look.addView(button("আগের ছবিতে ফিরুন", Color.parseColor("#475569"), () -> { Theme.reset(this); recreate(); }), spaced());
@@ -424,7 +432,7 @@ public class MainActivity extends Activity {
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         bar.setPadding(dp(6), dp(6), dp(6), dp(6));
-        bar.setBackgroundColor(Color.parseColor("#FFFFFF"));
+        bar.setBackgroundColor(Color.parseColor(Store.prefs(this).getBoolean("night", false) ? "#000000" : "#F206121A"));
         screen.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         setContentView(screen);
         open(Secret.load(this).isEmpty() ? 2 : 0);
@@ -760,7 +768,7 @@ public class MainActivity extends Activity {
         String order = "মোট সফল ব্যর্থ অটো ফেক স্প্যাম";
         int which = 0;
         for (String w : order.split(" ")) { if (label.startsWith(w)) break; which++; }
-        c.setBackground(shape(Color.parseColor(tile[which % tile.length])));
+        c.setBackground(shape(CARD));
         c.setGravity(Gravity.CENTER);
         c.setPadding(dp(8), dp(14), dp(8), dp(14));
         TextView number = text("0", 28, Color.WHITE, true);
