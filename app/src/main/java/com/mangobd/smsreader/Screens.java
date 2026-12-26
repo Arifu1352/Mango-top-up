@@ -49,7 +49,7 @@ final class Screens {
                     + "\nপাঠানো: " + (all - waiting - failed) + "    বাকি: " + waiting + "    ব্যর্থ: " + failed, 15));
         }
         box.addView(Premium.chart(c), new LinearLayout.LayoutParams(-1, (int) (180 * c.getResources().getDisplayMetrics().density)));
-        box.addView(line(c, "হিসাব শুধু শেষ ৩০০টা SMS থেকে।", 12));
+        box.addView(line(c, "হিসাব শুধু শেষ ২০০০টা SMS থেকে।", 12));
     }
 
     /** kind: 0 all, 1 success, 2 warning, 3 error */

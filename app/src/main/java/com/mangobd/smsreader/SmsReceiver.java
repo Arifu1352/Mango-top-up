@@ -67,20 +67,20 @@ public class SmsReceiver extends BroadcastReceiver {
     static int scanInbox(Context c) {
         int found = 0;
         try (Cursor r = c.getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI, new String[]{"address", "body", "date"},
-                "date > ?", new String[]{String.valueOf(System.currentTimeMillis() - 86400000L)}, "date ASC")) {
+                "date > ?", new String[]{String.valueOf(System.currentTimeMillis() - 5 * 86400000L)}, "date ASC")) {
             while (r != null && r.moveToNext()) {
                 String sender = String.valueOf(r.getString(0)), body = String.valueOf(r.getString(1));
                 if (!isPayment(c, sender, body)) continue;
                 Matcher m = ID.matcher(body);
+                String mark = key(m, body);
+                if (Store.hasTrx(c, mark)) continue;
                 // only SMS newer than the last known balance can be checked against it
                 long at = r.getLong(2);
                 if (at > Store.prefs(c).getLong(Balance.name(sender) + "_time", Long.MAX_VALUE)) {
-                    Matcher t = ID.matcher(body);
-                    if (t.find() && Store.hasTrx(c, t.group(1))) continue;
                     String wrong = Balance.check(c, sender, body, at);
                     if (wrong != null) { Balance.hold(c, new JSONObject().put("sender", sender).put("body", body).put("smsTime", at), wrong); continue; }
                 }
-                if (Store.addIfNew(c, new JSONObject().put("sender", sender).put("body", body).put("smsTime", r.getLong(2)), key(m, body))) found++;
+                if (Store.addIfNew(c, new JSONObject().put("sender", sender).put("body", body).put("smsTime", r.getLong(2)), mark)) found++;
             }
         } catch (Exception e) { Store.log(c, "Error: " + e.getMessage()); }
         if (found > 0) SendJob.schedule(c);

@@ -25,6 +25,9 @@ public class KeepService extends Service {
         if (back != null) ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(back);
     }
 
+    /** Closing the app from Recent apps must not end the watching. */
+    @Override public void onTaskRemoved(Intent root) { Notify.show(getApplicationContext()); }
+
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(1, Notify.status(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);

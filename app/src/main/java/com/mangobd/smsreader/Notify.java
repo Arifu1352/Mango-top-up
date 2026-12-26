@@ -12,7 +12,8 @@ import android.os.Build;
 /** The status-bar notice that says the reader is on. Also puts it back after a phone restart. */
 public class Notify extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) show(context);
+        if ("repost".equals(intent.getAction())) ((NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)).notify(1, status(context));
+        else if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) show(context);
     }
 
     /** Rings once when an SMS cannot be sent; null clears it. */
@@ -118,6 +119,8 @@ public class Notify extends BroadcastReceiver {
                 .setContentTitle("Arif SMS Reader চালু আছে")
                 .setContentText(waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি")
                 .setContentIntent(open)
+                // Android 14 lets this notice be swiped away, so it is put back
+                .setDeleteIntent(PendingIntent.getBroadcast(c, 1, new Intent(c, Notify.class).setAction("repost"), PendingIntent.FLAG_IMMUTABLE))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .build());

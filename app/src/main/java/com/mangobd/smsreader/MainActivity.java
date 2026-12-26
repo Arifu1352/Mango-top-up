@@ -236,7 +236,7 @@ public class MainActivity extends Activity {
         setup.addView(button("বাকি SMS আবার পাঠান", Color.parseColor("#2563EB"), () -> { SendJob.schedule(this); toast("পাঠানো হচ্ছে..."); }), spaced());
         setup.addView(button("পারমিশন / অ্যাপ সেটিংস খুলুন", Color.parseColor("#475569"), () ->
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))), spaced());
-        setup.addView(button("ইনবক্স থেকে মিস হওয়া SMS তুলুন (২৪ ঘণ্টা)", Color.parseColor("#0F766E"), () -> {
+        setup.addView(button("ইনবক্স থেকে মিস হওয়া SMS তুলুন (৫ দিন)", Color.parseColor("#0F766E"), () -> {
             if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) { askPermissions(); return; }
             toast(SmsReceiver.scanInbox(this) + " টি নতুন পেমেন্ট SMS পাওয়া গেছে");
             show();
@@ -513,11 +513,12 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         if (h.length() == 0) list.addView(text("এখনো কোনো পেমেন্ট SMS আসেনি।", 14, GREY, false), spaced());
         SimpleDateFormat time = new SimpleDateFormat("dd/MM hh:mm a", Locale.US);
-        for (int i = 0; i < h.length() && i < 100; i++) {
+        for (int i = 0, seen = 0; i < h.length() && seen < 100; i++) {
             JSONObject o = h.optJSONObject(i);
             if (o == null || o.optLong("time") < since || o.optLong("time") >= until
                     || (!only.isEmpty() && !(o.optString("status").equals(only) || (only.equals("sent") && o.optString("status").equals("approved"))))
                     || (!query.isEmpty() && !(o.optString("sender") + " " + o.optString("trx")).toLowerCase(Locale.US).contains(query))) continue;
+            seen++;
             String status = o.optString("status");
             LinearLayout item = card(o.optString("sender") + (o.optDouble("amount", 0) > 0 ? "   ৳" + money(o.optDouble("amount")) : ""));
             item.addView(text("TrxID: " + o.optString("trx"), 13, INK, false));

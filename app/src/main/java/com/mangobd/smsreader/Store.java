@@ -73,7 +73,7 @@ final class Store {
     private static final Pattern AMOUNT = Pattern.compile("(?:Tk|BDT|৳)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern TRXID = Pattern.compile("(?:Trx\\s?ID|Txn\\s?ID|Transaction\\s?ID)\\s*[:#]?\\s*([A-Za-z0-9]{6,20})", Pattern.CASE_INSENSITIVE);
 
-    /** Keeps the last 300 payment SMS for the list and the totals. */
+    /** Keeps the last 2000 payment SMS for the list and the totals. */
     private static void remember(Context c, JSONObject sms) {
         try {
             String id = String.valueOf(System.nanoTime()), body = sms.optString("body");
@@ -86,7 +86,7 @@ final class Store {
                     .put("trx", t.find() ? t.group(1) : "B" + Integer.toHexString(body.hashCode()))
                     .put("amount", incoming && a.find() ? Double.parseDouble(a.group(1).replace(",", "")) : 0);
             JSONArray old = history(c), next = new JSONArray().put(item);
-            for (int i = 0; i < old.length() && i < 299; i++) next.put(old.get(i));
+            for (int i = 0; i < old.length() && i < 1999; i++) next.put(old.get(i));
             prefs(c).edit().putString("history", next.toString()).commit();
         } catch (Exception e) { log(c, "Error: " + e.getMessage()); }
     }
