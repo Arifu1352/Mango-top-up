@@ -73,6 +73,20 @@ public class Notify extends BroadcastReceiver {
         }
     }
 
+    /** Colour-changing lamp and wallet badges in the always-on notice. */
+    private static Notification lamp(Context c, Notification n) {
+        if (Build.VERSION.SDK_INT < 24) return n;
+        int waiting = Store.queue(c).length();
+        String line = waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি";
+        android.widget.RemoteViews small = new android.widget.RemoteViews(c.getPackageName(), R.layout.note_small);
+        android.widget.RemoteViews big = new android.widget.RemoteViews(c.getPackageName(), R.layout.note_big);
+        small.setTextViewText(R.id.note_text, line);
+        big.setTextViewText(R.id.note_text, line);
+        big.setTextViewText(R.id.note_total, "আজ পর্যন্ত সেভ করা SMS: " + Store.history(c).length());
+        return Notification.Builder.recoverBuilder(c, n).setStyle(new Notification.DecoratedCustomViewStyle())
+                .setLargeIcon((android.graphics.Bitmap) null).setCustomContentView(small).setCustomBigContentView(big).build();
+    }
+
     static Notification status(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Notification.Builder b;
@@ -84,12 +98,12 @@ public class Notify extends BroadcastReceiver {
         }
         int waiting = Store.queue(c).length();
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        return pretty(c, b, 0xFFFF8A00, waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি").setSmallIcon(android.R.drawable.stat_notify_chat)
+        return lamp(c, pretty(c, b, 0xFFFF8A00, waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি").setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentTitle("Arif SMS Radar চালু আছে")
                 .setContentText(waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি")
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .build();
+                .build());
     }
 }
