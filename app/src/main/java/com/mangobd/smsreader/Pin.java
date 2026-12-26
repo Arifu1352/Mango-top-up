@@ -18,7 +18,7 @@ final class Pin {
         page.setGravity(Gravity.CENTER);
         page.setBackground(Theme.background(a));
         TextView head = label(a, title, 20), dots = label(a, "○ ○ ○ ○ ○ ○", 28), note = label(a, "৪ থেকে ৬ সংখ্যা, তারপর ✓", 14);
-        dots.setTextColor(0xFF3DF5C4);
+        dots.setTextColor(0xFF0B4FE0);
         page.addView(head); page.addView(dots); page.addView(note);
         StringBuilder pin = new StringBuilder();
         GridLayout pad = new GridLayout(a);
@@ -27,9 +27,10 @@ final class Pin {
             TextView key = label(a, k, 26);
             GradientDrawable round = new GradientDrawable();
             round.setShape(GradientDrawable.OVAL);
-            round.setColor(k.equals("✓") ? 0xFF00A884 : 0xCC0E2330);
-            round.setStroke((int) d, 0xFF3DF5C4);
+            round.setColor(k.equals("✓") ? 0xFF12A150 : 0xFF0B4FE0);
+            round.setStroke((int) d, 0xFF0B4FE0);
             key.setBackground(round);
+            key.setTextColor(0xFFFFFFFF);
             key.setOnClickListener(v -> {
                 if (k.equals("⌫")) { if (pin.length() > 0) pin.setLength(pin.length() - 1); }
                 else if (!k.equals("✓")) { if (pin.length() < 6) pin.append(k); }
@@ -60,7 +61,7 @@ final class Pin {
         TextView t = new TextView(a);
         t.setText(s);
         t.setTextSize(size);
-        t.setTextColor(0xFFFFFFFF);
+        t.setTextColor(0xFF14204A);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 12, 0, 12);
         return t;

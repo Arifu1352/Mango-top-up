@@ -14,10 +14,10 @@ final class Screens {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(size);
-        t.setTextColor(Color.WHITE);
+        t.setTextColor(0xFF14204A);
         int p = (int) (8 * c.getResources().getDisplayMetrics().density);
         t.setPadding(p, p, p, p);
-        t.setBackgroundColor(0xE61C1F52);
+        t.setBackgroundColor(0xFFFFFFFF);
         LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(-1, -2);
         m.topMargin = p;
         t.setLayoutParams(m);
@@ -77,6 +77,7 @@ final class Screens {
             int type = error ? 3 : warn ? 2 : 1;
             if (kind != 0 && kind != type) continue;
             TextView t = line(c, (type == 3 ? "🔴 " : type == 2 ? "🟡 " : "🟢 ") + s.trim(), 13);
+            t.setBackgroundColor(type == 3 ? 0xFFFFDDE1 : type == 2 ? 0xFFFFF0CC : 0xFFDDF6E4);
             box.addView(t);
             shown++;
         }

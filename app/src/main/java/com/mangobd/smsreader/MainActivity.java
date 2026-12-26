@@ -33,9 +33,9 @@ import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.parseColor("#10122A"), CARD = Color.parseColor("#E61C1F42"),
-            ORANGE = Color.parseColor("#2746C7"), GOLD = Color.parseColor("#C3B5FF"),
-            GREEN = Color.parseColor("#22C55E"), RED = Color.parseColor("#EF4444"), GREY = Color.parseColor("#94A3B8");
+    private static final int BG = Color.parseColor("#EEF3FF"), CARD = Color.parseColor("#FFFFFF"),
+            ORANGE = Color.parseColor("#0B4FE0"), GOLD = Color.parseColor("#0A2A8C"),
+            GREEN = Color.parseColor("#22C55E"), RED = Color.parseColor("#EF4444"), GREY = Color.parseColor("#55607A"), INK = Color.parseColor("#14204A");
 
     private TextView state, total, sent, failed, approved, fake, spam, server, device, perms, log;
     private final java.util.LinkedHashMap<String, TextView> methodText = new java.util.LinkedHashMap<>();
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(14), dp(14), dp(14), dp(14));
         GradientDrawable gold = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.parseColor("#1F3AB5"), Color.parseColor("#4B3A9E")});
+                new int[]{Color.parseColor("#0A3CC4"), Color.parseColor("#1B6BFF")});
         gold.setCornerRadius(dp(20));
         gold.setStroke(dp(1), GOLD);
         header.setBackground(gold);
@@ -72,10 +72,10 @@ public class MainActivity extends Activity {
         header.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
         LinearLayout names = column();
         names.setPadding(dp(12), 0, 0, 0);
-        names.addView(text("ARIF SMS READER", 20, GOLD, true));
-        names.addView(text("পেমেন্ট SMS নজরদারি", 13, GREY, false));
+        names.addView(text("ARIF SMS READER", 20, Color.WHITE, true));
+        names.addView(text("পেমেন্ট SMS নজরদারি", 13, Color.parseColor("#DCE6FF"), false));
         header.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView menu = text("☰", 30, GOLD, true);
+        TextView menu = text("☰", 30, Color.WHITE, true);
         menu.setPadding(dp(12), dp(4), dp(4), dp(4));
         menu.setOnClickListener(v -> {
             android.widget.PopupMenu m = new android.widget.PopupMenu(this, v);
@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
         pages[0].addView(third, spaced());
 
         LinearLayout connection = card("সংযোগ");
-        server = text("", 14, Color.WHITE, false);
+        server = text("", 14, INK, false);
         connection.addView(server);
         pages[0].addView(connection, spaced());
 
@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
 
         LinearLayout check = card("🔍 TrxID যাচাই");
         EditText wanted = field(check, "গ্রাহকের TrxID লিখুন", "");
-        TextView answer = text("", 14, Color.WHITE, false);
+        TextView answer = text("", 14, INK, false);
         check.addView(button("খুঁজুন", ORANGE, () -> answer.setText(Premium.find(this, wanted.getText().toString().trim()))), spaced());
         EditText price = field(check, "অর্ডারের টাকা (৳)", "");
         price.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
         pages[0].addView(check, spaced());
 
         LinearLayout phone = card("ডিভাইস");
-        device = text("", 14, Color.WHITE, false);
+        device = text("", 14, INK, false);
         phone.addView(device);
         pages[0].addView(phone, spaced());
 
@@ -213,15 +213,15 @@ public class MainActivity extends Activity {
         LinearLayout fire = card("🔥 Project Settings");
         fire.addView(text("Full Database URL, Web API Key ও App ID দিন", 12, GREY, false));
         fire.addView(button("Firebase Console খুলুন", Color.parseColor("#334155"), () -> openPage("https://console.firebase.google.com/")), spaced());
-        fire.addView(text("🔗 Full Database URL", 14, Color.WHITE, true), spaced());
+        fire.addView(text("🔗 Full Database URL", 14, INK, true), spaced());
         EditText fbUrl = field(fire, "Firebase Database URL", Store.prefs(this).getString("fbUrl", ""));
-        fire.addView(text("📁 Project ID", 14, Color.WHITE, true), spaced());
+        fire.addView(text("📁 Project ID", 14, INK, true), spaced());
         EditText fbProject = field(fire, "Project ID", Store.prefs(this).getString("fbProject", ""));
-        fire.addView(text("🆔 App ID", 14, Color.WHITE, true), spaced());
+        fire.addView(text("🆔 App ID", 14, INK, true), spaced());
         EditText fbApp = field(fire, "1:000000000000:web:xxxxxxxx", Store.prefs(this).getString("fbApp", ""));
-        fire.addView(text("🔑 API Key", 14, Color.WHITE, true), spaced());
+        fire.addView(text("🔑 API Key", 14, INK, true), spaced());
         EditText fbKey = field(fire, "Firebase API Key", Store.prefs(this).getString("fbKey", ""));
-        fire.addView(text("🔗 Storage Bucket URL", 14, Color.WHITE, true), spaced());
+        fire.addView(text("🔗 Storage Bucket URL", 14, INK, true), spaced());
         EditText fbBucket = field(fire, "project-id.firebasestorage.app", Store.prefs(this).getString("fbBucket", ""));
         fire.addView(button("সেভ ও পরীক্ষা", ORANGE, () -> {
             android.content.SharedPreferences.Editor e = Store.prefs(this).edit();
@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
         pages[2].addView(safety, spaced());
 
         LinearLayout access = card("পারমিশন");
-        perms = text("", 14, Color.WHITE, false);
+        perms = text("", 14, INK, false);
         access.addView(perms);
         access.addView(button("পারমিশন দিন", ORANGE, this::askPermissions), spaced());
         access.addView(button("ব্যাটারি অপ্টিমাইজেশন বন্ধ করুন", Color.parseColor("#2563EB"), () -> {
@@ -389,7 +389,7 @@ public class MainActivity extends Activity {
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         bar.setPadding(dp(6), dp(6), dp(6), dp(6));
-        bar.setBackgroundColor(Color.parseColor("#F210122A"));
+        bar.setBackgroundColor(Color.parseColor("#FFFFFF"));
         screen.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         setContentView(screen);
         open(Secret.load(this).isEmpty() ? 2 : 0);
@@ -457,6 +457,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 5; i++) {
             pages[i].setVisibility(i == n ? LinearLayout.VISIBLE : LinearLayout.GONE);
             tabs[i].setBackground(shape(i == n ? ORANGE : CARD));
+            tabs[i].setTextColor(i == n ? Color.WHITE : INK);
         }
     }
 
@@ -473,9 +474,9 @@ public class MainActivity extends Activity {
             if (o == null || (!query.isEmpty() && !(o.optString("sender") + " " + o.optString("trx")).toLowerCase(Locale.US).contains(query))) continue;
             String status = o.optString("status");
             LinearLayout item = card(o.optString("sender") + (o.optDouble("amount", 0) > 0 ? "   ৳" + money(o.optDouble("amount")) : ""));
-            item.addView(text("TrxID: " + o.optString("trx"), 13, Color.WHITE, false));
+            item.addView(text("TrxID: " + o.optString("trx"), 13, INK, false));
             item.addView(text(time.format(new Date(o.optLong("time"))), 12, GREY, false));
-            item.addView(text(status.equals("failed") ? "✕ সার্ভার নেয়নি (সেটিংস থেকে আবার পাঠান)" : status.equals("approved") ? "✓ অটো অ্যাপ্রুভ হয়েছে" : status.equals("sent") ? "✓ সার্ভারে গেছে" : "⏳ পাঠানো বাকি",
+            item.addView(text(status.equals("failed") ? "✕ সার্ভার নেয়নি (সেটিংস থেকে আবার পাঠান)" : status.equals("approved") ? "✓ অটো অ্যাপ্রুভ হয়েছে" : status.equals("sent") ? "✓ সার্ভারে গেছে" : "⏳ প্রসেসিং…",
                     13, status.equals("approved") ? GREEN : status.equals("sent") ? Color.parseColor("#60A5FA") : GOLD, true));
             list.addView(item, spaced());
         }
@@ -495,7 +496,7 @@ public class MainActivity extends Activity {
             JSONObject o = held.optJSONObject(i);
             String body = o.optString("body");
             LinearLayout item = card("⏸ আটকে আছে: " + o.optString("sender"));
-            item.addView(text(o.optString("why") + "\n\n" + body, 13, Color.WHITE, false));
+            item.addView(text(o.optString("why") + "\n\n" + body, 13, INK, false));
             item.addView(button("ওয়ালেটে টাকা দেখেছি, পাঠান", GREEN, () -> { Balance.decide(this, body, true); show(); }), spaced());
             item.addView(button("নকল, বাদ দিন", RED, () -> { Balance.decide(this, body, false); show(); }), spaced());
             alerts.addView(item, spaced());
@@ -503,13 +504,13 @@ public class MainActivity extends Activity {
         for (int i = 0; i < f.length(); i++) {
             JSONObject o = f.optJSONObject(i);
             LinearLayout item = card("✕ ব্যর্থ: " + o.optString("sender"));
-            item.addView(text(o.optString("error"), 13, Color.WHITE, false));
+            item.addView(text(o.optString("error"), 13, INK, false));
             alerts.addView(item, spaced());
         }
         for (int i = 0; i < a.length() && i < 20; i++) {
             JSONObject o = a.optJSONObject(i);
             LinearLayout item = card("⚠ " + o.optString("sender") + (o.optInt("times") > 1 ? "  (" + o.optInt("times") + " বার)" : ""));
-            item.addView(text(o.optString("why"), 13, Color.WHITE, false));
+            item.addView(text(o.optString("why"), 13, INK, false));
             item.addView(text(time.format(new Date(o.optLong("time"))), 12, GREY, false));
             alerts.addView(item, spaced());
         }
@@ -687,12 +688,16 @@ public class MainActivity extends Activity {
     }
     private TextView stat(LinearLayout row, String label) {
         LinearLayout c = column();
-        c.setBackground(shape(CARD));
+        String[] tile = {"#0B5BEA", "#12A150", "#E5484D", "#7C2FD6", "#F76B15", "#475569"};
+        String order = "মোট সফল ব্যর্থ অটো ফেক স্প্যাম";
+        int which = 0;
+        for (String w : order.split(" ")) { if (label.startsWith(w)) break; which++; }
+        c.setBackground(shape(Color.parseColor(tile[which % tile.length])));
         c.setGravity(Gravity.CENTER);
         c.setPadding(dp(8), dp(14), dp(8), dp(14));
-        TextView number = text("0", 28, label.equals("অটো অ্যাপ্রুভ") ? GREEN : ORANGE, true);
+        TextView number = text("0", 28, Color.WHITE, true);
         number.setGravity(Gravity.CENTER);
-        TextView name = text(label, 12, GREY, false);
+        TextView name = text(label, 12, Color.WHITE, false);
         name.setGravity(Gravity.CENTER);
         c.addView(number);
         c.addView(name);
@@ -705,7 +710,7 @@ public class MainActivity extends Activity {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setHintTextColor(GREY);
-        e.setTextColor(Color.WHITE);
+        e.setTextColor(INK);
         e.setText(value);
         e.setSingleLine(true);
         box.addView(e, spaced());

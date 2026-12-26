@@ -41,7 +41,7 @@ final class Premium {
                     float mid = w * i + w / 2, up = base - (float) (sum[i] / top) * (base - 18 * d);
                     p.setColor(i == 6 ? 0xFFFFC83D : 0xFF00A884);
                     canvas.drawRoundRect(mid - w / 4, Math.min(up, base - 3 * d), mid + w / 4, base, 4 * d, 4 * d, p);
-                    p.setColor(0xFFFFFFFF);
+                    p.setColor(0xFF14204A);
                     canvas.drawText("৳" + Math.round(sum[i]), mid, up - 5 * d, p);
                     canvas.drawText(label[i], mid, getHeight() - 4 * d, p);
                 }
