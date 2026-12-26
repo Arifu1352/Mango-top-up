@@ -99,7 +99,7 @@ public class Notify extends BroadcastReceiver {
         int waiting = Store.queue(c).length();
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         return lamp(c, pretty(c, b, 0xFFFF8A00, waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি").setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle("Arif SMS Radar চালু আছে")
+                .setContentTitle("Arif SMS Reader চালু আছে")
                 .setContentText(waiting == 0 ? "পেমেন্ট SMS এর অপেক্ষায়" : waiting + " টি SMS পাঠানো বাকি")
                 .setContentIntent(open)
                 .setOngoing(true)

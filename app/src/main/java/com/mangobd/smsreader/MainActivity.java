@@ -33,16 +33,16 @@ import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.parseColor("#06121A"), CARD = Color.parseColor("#E60E2330"),
-            ORANGE = Color.parseColor("#00A884"), GOLD = Color.parseColor("#3DF5C4"),
+    private static final int BG = Color.parseColor("#10122A"), CARD = Color.parseColor("#E61C1F42"),
+            ORANGE = Color.parseColor("#2746C7"), GOLD = Color.parseColor("#C3B5FF"),
             GREEN = Color.parseColor("#22C55E"), RED = Color.parseColor("#EF4444"), GREY = Color.parseColor("#94A3B8");
 
     private TextView state, total, sent, failed, approved, fake, spam, server, device, perms, log;
     private final java.util.LinkedHashMap<String, TextView> methodText = new java.util.LinkedHashMap<>();
-    private final Button[] tabs = new Button[3];
-    private final LinearLayout[] pages = new LinearLayout[3];
+    private final Button[] tabs = new Button[5];
+    private final LinearLayout[] pages = new LinearLayout[5];
     private LinearLayout list;
-    private String shownHistory, shownAlerts;
+    private String shownHistory, shownAlerts, query = "";
     private LinearLayout alerts;
     private boolean unlocked, asking, loggedIn;
     private android.app.Dialog login;
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(14), dp(14), dp(14), dp(14));
         GradientDrawable gold = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.parseColor("#00664F"), Color.parseColor("#0E2330")});
+                new int[]{Color.parseColor("#1F3AB5"), Color.parseColor("#4B3A9E")});
         gold.setCornerRadius(dp(20));
         gold.setStroke(dp(1), GOLD);
         header.setBackground(gold);
@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
         header.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
         LinearLayout names = column();
         names.setPadding(dp(12), 0, 0, 0);
-        names.addView(text("ARIF SMS RADAR", 20, GOLD, true));
+        names.addView(text("ARIF SMS READER", 20, GOLD, true));
         names.addView(text("পেমেন্ট SMS নজরদারি", 13, GREY, false));
         header.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
         TextView menu = text("☰", 30, GOLD, true);
@@ -88,13 +88,15 @@ public class MainActivity extends Activity {
         page.addView(header);
 
         LinearLayout bar = row();
-        String[] titles = {"ড্যাশবোর্ড", "SMS তালিকা", "সেটিংস"};
-        for (int i = 0; i < 3; i++) {
+        String[] titles = {"হোম", "ইতিহাস", "সেটিংস", "হিসাব", "নোটিশ"};
+        for (int i : new int[]{0, 1, 3, 4, 2}) {
             final int n = i;
             tabs[i] = button(titles[i], CARD, () -> open(n));
             pages[i] = column();
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
-            p.setMargins(dp(3), 0, dp(3), 0);
+            p.setMargins(dp(2), 0, dp(2), 0);
+            tabs[i].setTextSize(11);
+            tabs[i].setPadding(0, 0, 0, 0);
             bar.addView(tabs[i], p);
         }
         for (LinearLayout p : pages) page.addView(p);
@@ -163,6 +165,12 @@ public class MainActivity extends Activity {
         phone.addView(device);
         pages[0].addView(phone, spaced());
 
+        EditText search = field(pages[1], "SMS খুঁজুন (প্রেরক, TrxID)", "");
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence a, int b, int c, int d) { }
+            public void onTextChanged(CharSequence a, int b, int c, int d) { query = a.toString().trim().toLowerCase(Locale.US); shownHistory = null; showList(); }
+            public void afterTextChanged(android.text.Editable e) { }
+        });
         alerts = column();
         pages[1].addView(alerts);
         list = column();
@@ -186,7 +194,7 @@ public class MainActivity extends Activity {
         setup.addView(button("টেস্ট SMS পাঠান", Color.parseColor("#7C3AED"), () -> {
             try {
                 String trx = "TEST" + System.currentTimeMillis() % 100000000L;
-                Store.add(this, new JSONObject().put("sender", "TEST").put("body", "Test message from Arif SMS Radar. TrxID " + trx));
+                Store.add(this, new JSONObject().put("sender", "TEST").put("body", "Test message from Arif SMS Reader. TrxID " + trx));
                 SendJob.schedule(this);
                 toast("টেস্ট SMS জমা হলো। ইন্টারনেট থাকলে এখনই যাবে।");
                 show();
@@ -254,7 +262,7 @@ public class MainActivity extends Activity {
             if (Store.prefs(this).getString("url", "").trim().isEmpty() && !Store.prefs(this).getBoolean("fbOn", false)) { toast("আগে কপি রাখা: চালু করুন"); return; }
             try {
                 String trx = "TEST" + System.currentTimeMillis() % 100000000L;
-                Store.add(this, new JSONObject().put("sender", "TEST").put("body", "Test message from Arif SMS Radar. TrxID " + trx));
+                Store.add(this, new JSONObject().put("sender", "TEST").put("body", "Test message from Arif SMS Reader. TrxID " + trx));
                 SendJob.schedule(this);
                 toast("টেস্ট SMS জমা হলো, SMS তালিকায় ফল দেখুন");
                 show();
@@ -332,7 +340,7 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))), spaced());
         safety.addView(button("ব্যর্থ SMS আবার পাঠান", Color.parseColor("#B45309"), () -> { Store.retryFailed(this); SendJob.schedule(this); toast("সারিতে ফেরত গেছে"); }), spaced());
         safety.addView(button("সমস্যার রিপোর্ট পাঠান", Color.parseColor("#0F766E"), () -> {
-            String report = "Arif SMS Radar\n" + device.getText() + "\n" + server.getText() + "\n\n" + Store.prefs(this).getString("log", "");
+            String report = "Arif SMS Reader\n" + device.getText() + "\n" + server.getText() + "\n\n" + Store.prefs(this).getString("log", "");
             startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), "রিপোর্ট"));
         }), spaced());
         safety.addView(button("অ্যাপ PIN দিন/বদলান", Color.parseColor("#475569"), () -> {
@@ -381,7 +389,7 @@ public class MainActivity extends Activity {
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         bar.setPadding(dp(6), dp(6), dp(6), dp(6));
-        bar.setBackgroundColor(Color.parseColor("#F206121A"));
+        bar.setBackgroundColor(Color.parseColor("#F210122A"));
         screen.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         setContentView(screen);
         open(Secret.load(this).isEmpty() ? 2 : 0);
@@ -444,7 +452,9 @@ public class MainActivity extends Activity {
     private void open(int n) {
         if (pages[n].getParent() != null && pages[n].getParent().getParent() instanceof ScrollView)
             ((ScrollView) pages[n].getParent().getParent()).scrollTo(0, 0);
-        for (int i = 0; i < 3; i++) {
+        if (n == 3) Screens.stats(this, pages[3]);
+        if (n == 4) Screens.alerts(this, pages[4], 0);
+        for (int i = 0; i < 5; i++) {
             pages[i].setVisibility(i == n ? LinearLayout.VISIBLE : LinearLayout.GONE);
             tabs[i].setBackground(shape(i == n ? ORANGE : CARD));
         }
@@ -460,7 +470,7 @@ public class MainActivity extends Activity {
         SimpleDateFormat time = new SimpleDateFormat("dd/MM hh:mm a", Locale.US);
         for (int i = 0; i < h.length() && i < 100; i++) {
             JSONObject o = h.optJSONObject(i);
-            if (o == null) continue;
+            if (o == null || (!query.isEmpty() && !(o.optString("sender") + " " + o.optString("trx")).toLowerCase(Locale.US).contains(query))) continue;
             String status = o.optString("status");
             LinearLayout item = card(o.optString("sender") + (o.optDouble("amount", 0) > 0 ? "   ৳" + money(o.optDouble("amount")) : ""));
             item.addView(text("TrxID: " + o.optString("trx"), 13, Color.WHITE, false));
@@ -599,7 +609,7 @@ public class MainActivity extends Activity {
         findViewById(android.R.id.content).setVisibility(need ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
         android.app.KeyguardManager k = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
         if (!need || asking) return;
-        Intent ask = k.createConfirmDeviceCredentialIntent("Arif SMS Radar", "অ্যাপ খুলতে ফোনের লক দিন");
+        Intent ask = k.createConfirmDeviceCredentialIntent("Arif SMS Reader", "অ্যাপ খুলতে ফোনের লক দিন");
         if (ask == null) { unlocked = true; lockScreen(); return; } // the phone lock was removed
         asking = true;
         startActivityForResult(ask, 7);
@@ -650,7 +660,7 @@ public class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(18));
-        d.setStroke(dp(1), 0x553DF5C4);
+        d.setStroke(dp(1), 0x55C3B5FF);
         return d;
     }
     private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
