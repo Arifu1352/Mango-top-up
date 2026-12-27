@@ -89,6 +89,7 @@ final class Store {
             JSONArray old = history(c), next = new JSONArray().put(item);
             for (int i = 0; i < old.length() && i < 1999; i++) next.put(old.get(i));
             prefs(c).edit().putString("history", next.toString()).commit();
+            Seen.add(c, item.optString("trx"));
         } catch (Exception e) { log(c, "Error: " + e.getMessage()); }
     }
     static synchronized JSONArray history(Context c) {
@@ -130,6 +131,7 @@ final class Store {
         e.apply();
     }
     static boolean hasTrx(Context c, String trx) {
+        if (Seen.has(c, trx)) return true;
         JSONArray h = history(c);
         for (int i = 0; i < h.length(); i++) {
             JSONObject o = h.optJSONObject(i);

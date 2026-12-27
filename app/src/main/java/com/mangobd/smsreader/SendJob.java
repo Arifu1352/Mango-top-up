@@ -43,6 +43,7 @@ public class SendJob extends JobService {
                 try {
                     if (SmsReceiver.scanInbox(this) > 0) Store.log(this, "মিস হওয়া SMS তোলা হয়েছে");
                 } catch (Exception e) { Store.log(this, "Scan: " + e.getMessage()); }
+                try { AutoManager.run(this); } catch (Exception e) { Store.log(this, "Auto: " + e.getMessage()); }
                 if (Store.prefs(this).getBoolean("fbOn", false)) {
                     try { Fire.write(this, "devices/" + Store.deviceId(this), new org.json.JSONObject().put("model", android.os.Build.MODEL).put("lastSeen", System.currentTimeMillis()).put("waiting", Store.queue(this).length())); }
                     catch (Exception e) { Store.log(this, "Device: " + e.getMessage()); }

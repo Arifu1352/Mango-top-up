@@ -69,7 +69,7 @@ public class Notify extends BroadcastReceiver {
             b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_SOUND);
         }
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        nm.notify(4, b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle("নতুন পেমেন্ট SMS").setContentText(sender)
+        nm.notify(4, b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(sender.startsWith("আজ ") ? "দিনের হিসাব" : "নতুন পেমেন্ট SMS").setContentText(sender)
                 .setContentIntent(open).setAutoCancel(true).build());
     }
 
