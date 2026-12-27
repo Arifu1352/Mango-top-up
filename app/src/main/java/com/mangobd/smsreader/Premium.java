@@ -25,7 +25,7 @@ final class Premium {
                     key[i] = day(k.getTimeInMillis(), "yyyyMMdd");
                     label[i] = day(k.getTimeInMillis(), "dd/MM");
                 }
-                JSONArray h = Store.history(c);
+                JSONArray h = Seen.rows(c, "time >= ?", -1, String.valueOf(System.currentTimeMillis() - 8 * 86400000L));
                 for (int i = 0; i < h.length(); i++) {
                     JSONObject o = h.optJSONObject(i);
                     if (!real(o)) continue;
@@ -51,7 +51,7 @@ final class Premium {
     }
 
     static String find(Context c, String trx) {
-        JSONArray h = Store.history(c);
+        JSONArray h = Seen.rows(c, "trx = ?", 1, trx.toUpperCase(Locale.US));
         for (int i = 0; i < h.length(); i++) {
             JSONObject o = h.optJSONObject(i);
             if (real(o) && !trx.isEmpty() && o.optString("trx").equalsIgnoreCase(trx))
@@ -66,7 +66,7 @@ final class Premium {
         double want;
         try { want = Double.parseDouble(price.trim()); } catch (Exception e) { return "অর্ডারের টাকার অঙ্ক লিখুন"; }
         if (want <= 0) return "অর্ডারের টাকার অঙ্ক লিখুন";
-        JSONArray h = Store.history(c);
+        JSONArray h = Seen.rows(c, "trx = ?", 1, trx.toUpperCase(Locale.US));
         for (int i = 0; i < h.length(); i++) {
             JSONObject o = h.optJSONObject(i);
             if (!real(o) || !o.optString("trx").equalsIgnoreCase(trx)) continue;
@@ -83,7 +83,8 @@ final class Premium {
 
     static String report(Context c) {
         StringBuilder s = new StringBuilder("time,sender,amount,trxid,status\n");
-        JSONArray h = Store.history(c);
+        // a shared text cannot be very large, so the report carries the latest 2000
+        JSONArray h = Seen.rows(c, null, 2000);
         for (int i = 0; i < h.length(); i++) {
             JSONObject o = h.optJSONObject(i);
             if (!real(o)) continue;

@@ -506,7 +506,9 @@ public class MainActivity extends Activity {
     }
 
     private void showList() {
-        JSONArray h = Store.history(this);
+        JSONArray h = query.isEmpty() && only.isEmpty() && since == 0 && until == Long.MAX_VALUE ? Store.history(this)
+                : Seen.rows(this, "time >= ? AND time < ? AND (? = '' OR status = ? OR (? = 'sent' AND status = 'approved')) AND instr(lower(sender || ' ' || trx), ?) >= (CASE WHEN ? = '' THEN 0 ELSE 1 END)",
+                100, String.valueOf(since), String.valueOf(until), only, only, only, query, query);
         String now = h.toString();
         if (now.equals(shownHistory)) return;
         shownHistory = now;

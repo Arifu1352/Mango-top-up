@@ -89,7 +89,7 @@ final class Store {
             JSONArray old = history(c), next = new JSONArray().put(item);
             for (int i = 0; i < old.length() && i < 1999; i++) next.put(old.get(i));
             prefs(c).edit().putString("history", next.toString()).commit();
-            Seen.add(c, item.optString("trx"));
+            Seen.add(c, item);
         } catch (Exception e) { log(c, "Error: " + e.getMessage()); }
     }
     static synchronized JSONArray history(Context c) {
@@ -103,6 +103,7 @@ final class Store {
                 if (o.optString("id").equals(id)) o.put("status", status);
             }
             prefs(c).edit().putString("history", h.toString()).commit();
+            Seen.mark(c, id, status);
         } catch (Exception e) { log(c, "Error: " + e.getMessage()); }
     }
     /** {number of SMS, money received} from one sender today. */

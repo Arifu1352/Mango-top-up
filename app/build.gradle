@@ -2,5 +2,5 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.mangobd.smsreader'
     compileSdk 34
-    defaultConfig { applicationId 'com.mangobd.smsreader'; minSdk 23; targetSdk 34; versionCode 41; versionName '6.5' }
+    defaultConfig { applicationId 'com.mangobd.smsreader'; minSdk 23; targetSdk 34; versionCode 42; versionName '6.6' }
 }
