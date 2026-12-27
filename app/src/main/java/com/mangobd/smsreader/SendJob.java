@@ -23,6 +23,13 @@ public class SendJob extends JobService {
         js.schedule(new JobInfo.Builder(2, new ComponentName(c, SendJob.class)).setPeriodic(15 * 60000L).setPersisted(true).build());
     }
 
+    /** One payment, one Firebase entry: named by TrxID, so sending it again overwrites instead of adding. */
+    static String payment(JSONObject sms) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:TrxID|TxnID|Txn\\s?ID|Trx\\s?ID|Transaction\\s?ID)\\s*[:\\-]?\\s*([A-Z0-9]{6,})",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(sms.optString("body"));
+        return m.find() ? m.group(1).toUpperCase(java.util.Locale.US) : "B" + Integer.toHexString(sms.optString("body").hashCode());
+    }
+
     static void schedule(Context c) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         js.schedule(new JobInfo.Builder(1, new ComponentName(c, SendJob.class))
@@ -96,7 +103,7 @@ public class SendJob extends JobService {
                 JSONObject sms = q.getJSONObject(0);
                 // no server set up: Firebase is the destination itself, so it is removed only after a good write
                 if (Store.prefs(c).getString("url", "").trim().isEmpty() && Store.prefs(c).getBoolean("fbOn", false)) {
-                    Fire.write(c, sms.optString("id"), new JSONObject().put("sender", sms.optString("sender")).put("body", sms.optString("body")).put("time", sms.optLong("smsTime", System.currentTimeMillis())));
+                    Fire.write(c, payment(sms), new JSONObject().put("sender", sms.optString("sender")).put("body", sms.optString("body")).put("time", sms.optLong("smsTime", System.currentTimeMillis())));
                     Store.removeFirst(c);
                     Store.status(c, "নেই (শুধু Firebase)", "Firebase সংযুক্ত", true);
                     Store.mark(c, sms.optString("id"), "sent");
@@ -119,7 +126,7 @@ public class SendJob extends JobService {
                 }
                 if (Store.prefs(c).getBoolean("fbOn", false)) {
                     // a copy only; a Firebase problem must not stop or repeat the server send
-                    try { Fire.write(c, sms.optString("id"), new JSONObject().put("sender", sms.optString("sender")).put("body", sms.optString("body")).put("time", sms.optLong("smsTime"))); }
+                    try { Fire.write(c, payment(sms), new JSONObject().put("sender", sms.optString("sender")).put("body", sms.optString("body")).put("time", sms.optLong("smsTime"))); }
                     catch (Exception e) { Store.log(c, e.getMessage()); }
                 }
                 Store.removeFirst(c);

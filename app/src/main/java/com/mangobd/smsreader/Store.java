@@ -80,7 +80,8 @@ final class Store {
             sms.put("id", id);
             Matcher a = AMOUNT.matcher(body), t = TRXID.matcher(body);
             // only money that came in is counted, not payments or cash outs
-            boolean incoming = (body.toLowerCase(Locale.US).contains("received") || body.toLowerCase(Locale.US).contains("credited"));
+            String low = body.toLowerCase(Locale.US);
+            boolean incoming = low.contains("received") || low.contains("credited") || low.contains("cash in") || low.contains("add money") || low.contains("deposit");
             JSONObject item = new JSONObject().put("id", id).put("time", sms.optLong("smsTime", System.currentTimeMillis()))
                     .put("sender", sms.optString("sender")).put("status", "wait")
                     .put("trx", t.find() ? t.group(1) : "B" + Integer.toHexString(body.hashCode()))
